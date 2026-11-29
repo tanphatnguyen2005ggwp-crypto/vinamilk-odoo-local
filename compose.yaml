@@ -1,0 +1,103 @@
+name: vinamilk-odoo-local
+
+x-odoo: &odoo
+  image: odoo:18.0-20261124
+  depends_on:
+    db:
+      condition: service_healthy
+  entrypoint: ["/usr/bin/python3", "/opt/vinamilk/scripts/control.py"]
+
+x-odoo-env: &odoo-env
+  HOST: db
+  PORT: "5432"
+  USER: odoo
+  PASSWORD: "${POSTGRES_PASSWORD:?Dien POSTGRES_PASSWORD trong .env}"
+  ODOO_DB_NAME: "${ODOO_DB_NAME:-vinamilk_crm}"
+  ODOO_MASTER_PASSWORD: "${ODOO_MASTER_PASSWORD:?Dien ODOO_MASTER_PASSWORD trong .env}"
+  ODOO_LANG: "${ODOO_LANG:-vi_VN}"
+  VINAMILK_COMPOSE_PROJECT: "${COMPOSE_PROJECT_NAME:-vinamilk-odoo-local}"
+
+x-addon: &addon
+  type: bind
+  source: ./addons/vinamilk_crm_helpdesk
+  target: /opt/vinamilk/addons/vinamilk_crm_helpdesk
+  read_only: true
+  bind:
+    create_host_path: false
+
+x-helpdesk: &helpdesk
+  type: bind
+  source: ./vendor/oca-helpdesk/helpdesk_mgmt
+  target: /opt/vinamilk/oca/helpdesk_mgmt
+  read_only: true
+  bind:
+    create_host_path: false
+
+x-helpdesk-sale: &helpdesk-sale
+  type: bind
+  source: ./vendor/oca-helpdesk/helpdesk_mgmt_sale
+  target: /opt/vinamilk/oca/helpdesk_mgmt_sale
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Dien POSTGRES_PASSWORD trong .env}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U odoo -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  odoo:
+    <<: *odoo
+    environment: *odoo-env
+    command: ["web"]
+    ports:
+      - "127.0.0.1:${ODOO_PORT:-18070}:8069"
+    volumes:
+      - filestore:/var/lib/odoo
+      - ./config:/opt/vinamilk/config:ro
+      - ./scripts:/opt/vinamilk/scripts:ro
+      - *addon
+      - *helpdesk
+      - *helpdesk-sale
+
+  bootstrap:
+    <<: *odoo
+    profiles: ["setup"]
+    command: ["bootstrap"]
+    environment:
+      <<: *odoo-env
+      TEAM_ADMIN_PASSWORD: "${TEAM_ADMIN_PASSWORD:-}"
+      STAFF_PASSWORD: "${STAFF_PASSWORD:-}"
+    volumes:
+      - filestore:/var/lib/odoo
+      - ./config:/opt/vinamilk/config:ro
+      - ./scripts:/opt/vinamilk/scripts:ro
+      - *addon
+      - *helpdesk
+      - *helpdesk-sale
+      - type: bind
+        source: "${EXCEL_PATH:-../Du_lieu_CRM_Vinamilk_6_thang.xlsx}"
+        target: /input/source.xlsx
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${IMAGES_PATH:-../Images}"
+        target: /input/images
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  pgdata:
+  filestore:

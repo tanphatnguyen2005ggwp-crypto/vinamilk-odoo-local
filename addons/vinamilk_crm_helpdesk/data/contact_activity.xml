@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="activity_consult" model="mail.activity.type"><field name="name">Gọi điện tư vấn</field><field name="category">phonecall</field><field name="res_model">res.partner</field></record>
+    <record id="activity_repurchase" model="mail.activity.type"><field name="name">Nhắc lịch mua lại</field><field name="res_model">res.partner</field></record>
+    <record id="activity_after_sale" model="mail.activity.type"><field name="name">Chăm sóc sau bán</field><field name="res_model">res.partner</field></record>
+    <record id="activity_survey" model="mail.activity.type"><field name="name">Khảo sát hài lòng</field><field name="res_model">res.partner</field></record>
+    <record id="activity_offer" model="mail.activity.type"><field name="name">Gửi ưu đãi</field><field name="res_model">res.partner</field></record>
+</odoo>

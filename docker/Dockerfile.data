@@ -1,0 +1,3 @@
+FROM scratch
+COPY source.xlsx /source.xlsx
+COPY images/ /images/

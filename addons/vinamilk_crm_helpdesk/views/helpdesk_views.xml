@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ticket_form" model="ir.ui.view">
+        <field name="name">vinamilk.helpdesk.ticket.form</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id" ref="helpdesk_mgmt_sale.ticket_view_form"/>
+        <field name="arch" type="xml">
+            <field name="sale_order_ids" position="attributes">
+                <attribute name="groups">sales_team.group_sale_salesman,vinamilk_crm_helpdesk.group_order_reader</attribute>
+                <attribute name="domain">[('company_id', '=', company_id), ('partner_id', '=', partner_id)]</attribute>
+                <attribute name="readonly">not partner_id</attribute>
+                <attribute name="string">Đơn hàng</attribute>
+            </field>
+            <xpath expr="//button[@name='action_view_sale_orders']" position="attributes">
+                <attribute name="groups">sales_team.group_sale_salesman,vinamilk_crm_helpdesk.group_order_reader</attribute>
+            </xpath>
+            <field name="channel_id" position="after">
+                <field name="vinamilk_received_at"/>
+                <field name="vinamilk_deadline"/>
+                <field name="vinamilk_source_code" invisible="not vinamilk_source_code"/>
+            </field>
+            <field name="description" position="after"><field name="vinamilk_result"/></field>
+        </field>
+    </record>
+    <record id="ticket_list" model="ir.ui.view">
+        <field name="name">vinamilk.helpdesk.ticket.list</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id" ref="helpdesk_mgmt.ticket_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="stage_id" position="after">
+                <field name="vinamilk_deadline" optional="show"/>
+                <field name="vinamilk_overdue" optional="show"/>
+            </field>
+        </field>
+    </record>
+    <record id="ticket_search" model="ir.ui.view">
+        <field name="name">vinamilk.helpdesk.ticket.search</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id" ref="helpdesk_mgmt.helpdesk_ticket_view_search"/>
+        <field name="arch" type="xml">
+            <filter name="open" position="after">
+                <separator/>
+                <filter string="Quá hạn" name="vinamilk_overdue" domain="[('vinamilk_overdue', '=', True)]"/>
+                <filter string="Ngày tiếp nhận" name="vinamilk_received_at" date="vinamilk_received_at"/>
+                <separator/>
+            </filter>
+            <filter name="group_stage" position="after">
+                <filter string="Kênh tiếp nhận" name="vinamilk_group_channel" context="{'group_by': 'channel_id'}"/>
+            </filter>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,28 @@
+services:
+  bootstrap:
+    volumes: !override
+      - filestore:/var/lib/odoo
+      - ./config:/opt/vinamilk/config:ro
+      - ./scripts:/opt/vinamilk/scripts:ro
+      - type: bind
+        source: ./addons/vinamilk_crm_helpdesk
+        target: /opt/vinamilk/addons/vinamilk_crm_helpdesk
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./vendor/oca-helpdesk/helpdesk_mgmt
+        target: /opt/vinamilk/oca/helpdesk_mgmt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./vendor/oca-helpdesk/helpdesk_mgmt_sale
+        target: /opt/vinamilk/oca/helpdesk_mgmt_sale
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: image
+        source: vinamilk-odoo-data:ec213-v1
+        target: /input
+        read_only: true
