@@ -1,89 +1,106 @@
-# Odoo Vinamilk Shop
+---
 
-Cần **Git**, **VS Code** và **Docker Desktop** đang chạy Linux containers với tùy chọn **Use containerd for pulling and storing images**. Lần cài đầu cần Internet để Docker và Git lấy các thành phần của Odoo.
+## Hướng dẫn cài đặt & cập nhật lên phiên bản mới nhất cho thành viên nhóm
 
-## 1. Mở repo trong VS Code
+> **Chuẩn bị trước khi làm (áp dụng cho cả 2 trường hợp):**
+> 1. Cài sẵn **Git**, **Python 3** và **Docker Desktop** (mở Docker Desktop chạy sẵn trước khi gõ lệnh).
+> 2. Tải tệp sao lưu cơ sở dữ liệu mới nhất **`vinamilk-final-ban-giao-20261208.zip`** (25,67 MB) từ thư mục Google Drive chung của nhóm (tệp này không lưu trên GitHub vì chứa cấu hình SMTP và dung lượng lớn).
+> 3. Tạo thư mục `backups` bên trong thư mục dự án `vinamilk-odoo-local` (nếu chưa có) và chép tệp `vinamilk-final-ban-giao-20261208.zip` vào đó.
 
-Thay `TEN_GITHUB` bằng tài khoản GitHub của Phát rồi clone repo.
+---
 
+### Trường hợp 1: Người CHƯA TỪNG tải/pull code bao giờ (Cài mới từ đầu)
+
+Mở **PowerShell** hoặc **Terminal** tại ổ đĩa muốn lưu dự án (ví dụ `D:\`), chạy lần lượt từng bước:
+
+**Bước 1 — Tải toàn bộ mã nguồn mới nhất từ GitHub:**
 ```powershell
-git clone https://github.com/TEN_GITHUB/vinamilk-odoo-local.git
+git clone [https://github.com/tanphatnguyen2005ggwp-crypto/vinamilk-odoo-local.git](https://github.com/tanphatnguyen2005ggwp-crypto/vinamilk-odoo-local.git)
+cd vinamilk-odoo-local
 ```
 
-Trong VS Code, chọn **File → Open Folder** và mở thư mục `vinamilk-odoo-local`. Chọn **Terminal → New Terminal** và dùng PowerShell. Nếu đã clone repo, chạy `git pull --ff-only` trong terminal đó.
+**Bước 2 — Chép tệp backup vào đúng vị trí:**
+Tạo thư mục `backups` trong `vinamilk-odoo-local` và dán tệp `vinamilk-final-ban-giao-20261208.zip` vào bên trong (`vinamilk-odoo-local\backups\vinamilk-final-ban-giao-20261208.zip`).
 
-## 2. Cài lần đầu
-
-Tạo cấu hình local và mở trong VS Code.
-
+**Bước 3 — Khởi chạy hệ thống Odoo 18 bằng Docker:**
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-code .env
+docker compose up -d
+```
+*(Đợi khoảng 15–30 giây để PostgreSQL và Odoo khởi động hoàn tất.)*
+
+**Bước 4 — Khôi phục cơ sở dữ liệu & cấu hình bàn giao chuẩn 100%:**
+Chạy đúng lệnh `control.py restore` đã ghi bên dưới (sẽ nạp trọn bộ dữ liệu 6 tháng, 2 module tùy chỉnh `vinamilk_crm_helpdesk` & `vinamilk_crm_reporting`, phòng ban HR, 11 nguyên nhân thất bại, SMTP Gmail, layout chứng từ và quy tắc Webhook A4.7):
+```powershell
+# DÁN ĐÚNG LỆNH control.py restore TỪ 14 DÒNG ANTIGRAVITY VỪA TẠO VÀO ĐÂY
 ```
 
-Giữ các giá trị có sẵn và điền các dòng sau.
+**Bước 5 — Kiểm tra truy cập:**
+Mở trình duyệt tại `http://127.0.0.1:18070` (DB: `vinamilk_crm`) và đăng nhập bằng tài khoản MSSV của bạn.
 
-| Biến trong .env | Giá trị |
-| --- | --- |
-| `POSTGRES_PASSWORD`, `ODOO_MASTER_PASSWORD` | Hai mật khẩu tự đặt khác nhau, mỗi mật khẩu ít nhất 16 ký tự chữ và số |
-| `TEAM_ADMIN_PASSWORD` | Mật khẩu ban đầu của bốn tài khoản MSSV, nhận từ Phát |
-| `STAFF_PASSWORD` | Mật khẩu chung ban đầu của năm tài khoản nhân viên, ít nhất 8 ký tự và khác các mật khẩu trên |
+---
 
-Lưu `.env` rồi chạy một lệnh.
+### Trường hợp 2: Người ĐÃ TỪNG pull code cũ (có hoặc không có chỉnh sửa cục bộ)
 
+Mở **Terminal / PowerShell** ngay bên trong thư mục `vinamilk-odoo-local` đang có sẵn trên máy:
+
+**Bước 1 — Cất gọn các chỉnh sửa cũ để tránh lỗi xung đột Git:**
+*Nếu bạn muốn lưu giữ tạm những gì mình từng sửa cục bộ trước khi cập nhật:*
 ```powershell
-.\setup.cmd
+git add -A
+git stash push -m "luu-tam-ban-cu"
+```
+*(Nếu bạn không cần giữ lại bất kỳ chỉnh sửa cũ nào trên máy và muốn ép code giống hệt GitHub 100%, bỏ qua 2 lệnh trên và chạy: `git fetch origin` rồi `git reset --hard origin/main`.)*
+
+**Bước 2 — Kéo phiên bản code mới nhất từ GitHub:**
+```powershell
+git checkout main
+git pull origin main
 ```
 
-Lệnh tự nạp gói dữ liệu đi kèm repo, nhập vào Odoo và mở dịch vụ. Mở [Odoo local](http://127.0.0.1:18070/web/login). Nếu cổng 18070 bận, đổi `ODOO_PORT` trong `.env` sang một cổng trống và mở đúng cổng mới.
-
-Odoo có sẵn logo Vinamilk, **18 sản phẩm kèm ảnh, 40 khách hàng, 25 lead, 72 đơn, 14 ticket và 36 ghi chú CSKH**. Mỗi máy có database demo riêng, lưu trong volume Docker.
-
-## 3. Đăng nhập và làm demo
-
-| Tài khoản | Người dùng hoặc vai trò |
-| --- | --- |
-| `24521307@gm.uit.edu.vn` | Phát |
-| `24521215@gm.uit.edu.vn` | Ngọc Nguyên |
-| `24521156@gm.uit.edu.vn` | Ngọc |
-| `24521180@gm.uit.edu.vn` | Thanh Nguyên |
-| `phat.sales`, `ngoc.sales` | Nhân viên Sales |
-| `nguyen.cskh`, `thanhnguyen.cskh` | Nhân viên CSKH và Helpdesk |
-| `ketoan.invoicing` | Nhân viên kế toán |
-
-Bốn tài khoản MSSV dùng `TEAM_ADMIN_PASSWORD`. Năm tài khoản nhân viên dùng `STAFF_PASSWORD`. Xem [hướng dẫn các quy trình demo](docs/HUONG_DAN_QUY_TRINH_CRM.md).
-
-Ứng dụng **Giá trị khách hàng** có hoạt động chi phí ABC, kỳ phân tích đóng góp, CLV theo giả định và chăm sóc chu kỳ mua lại. Xem [hướng dẫn chi phí và CLV](docs/HUONG_DAN_CHI_PHI_CLV.md). Ngoài ra, hệ thống có **Phục hồi dịch vụ SLA, cảnh báo chất lượng lô** (module `vinamilk_crm_helpdesk` – A4.9.1 & A4.10) và ứng dụng **Báo cáo quản trị CRM** 4 màn hình (module `vinamilk_crm_reporting` – A4.9.2); xem chi tiết tại [hướng dẫn phục hồi, mua lại và báo cáo quản trị](docs/HUONG_DAN_PHUC_HOI_MUA_LAI_BAO_CAO.md). Lần cài mới tự tạo 36 khoản chi phí lịch sử, chính sách SLA mẫu, kỳ chu kỳ mua lại và kỳ báo cáo quản trị 06–11/2026. Giá vốn nguồn được ghi nhãn ước tính, còn kỳ hạn và các tỷ lệ dự báo là đầu vào có thể điều chỉnh.
-
-Nếu máy đã cài bản cũ, sao lưu database và filestore trước khi cập nhật. Sau khi lấy code mới, chạy các lệnh trong PowerShell tại repo.
-
+**Bước 3 — Cập nhật lại container Docker để nhận cấu hình & module báo cáo mới:**
 ```powershell
-.\deps.cmd
-docker compose stop odoo
-docker compose run --rm -T --no-deps odoo upgrade
-docker compose up -d --wait
+docker compose up -d --force-recreate
+```
+*(Lệnh này chỉ cập nhật riêng stack `vinamilk-odoo-local`, không ảnh hưởng các dự án Docker khác trên máy.)*
+
+**Bước 4 — Khôi phục cơ sở dữ liệu bàn giao mới nhất:**
+Chép tệp `vinamilk-final-ban-giao-20261208.zip` tải từ Google Drive vào thư mục `backups/`, sau đó chạy đúng lệnh khôi phục:
+```powershell
+# DÁN ĐÚNG LỆNH control.py restore TỪ 14 DÒNG ANTIGRAVITY VỪA TẠO VÀO ĐÂY
 ```
 
-## Mở lại Odoo sau khi cài
+**Bước 5 — Mở lại hệ thống và kiểm tra nhanh:**
+Truy cập `http://127.0.0.1:18070`, bấm `Ctrl + F5` để tải sạch bộ nhớ đệm trình duyệt và kiểm tra có đủ ứng dụng **Báo cáo quản trị CRM**, **Helpdesk → Phục hồi dịch vụ**, **Giá trị khách hàng → Chăm sóc mua lại** cùng doanh thu gốc `58.765.000 VND`.
 
+---
+
+### (Tùy chọn) Bật thêm môi trường WordPress & WooCommerce cho A4.8
+
+Chỉ chạy khi cần demo hoặc chụp ảnh tích hợp Lead Form & đơn hàng WooCommerce (stack tách riêng hoàn toàn khỏi Odoo):
 ```powershell
-docker compose up -d --wait
+docker compose -p vinamilk-wp-a48 -f compose.wp.yaml up -d
+```
+* **Trang Form tư vấn:** `http://127.0.0.1:18080/dang-ky-tu-van-vinamilk/`
+* **Cửa hàng WooCommerce:** `http://127.0.0.1:18080/shop/`
+* **Quản trị WordPress:** `http://127.0.0.1:18080/wp-admin/` (lấy mật khẩu từ tệp hướng dẫn nhóm)
+* **Bắt buộc dọn dữ liệu thử sau khi test A4.8** để giữ nguyên mốc đối soát 6 tháng:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\cleanup_a48_demo.ps1
 ```
 
-Gói dữ liệu ở `docker/seed/vinamilk-odoo-data-ec213-v1.tar` đã nằm đúng chỗ khi clone hoặc pull.
+### Lưu ý khi tắt máy / dùng xong
+* Không bấm biểu tượng **Thùng rác (Delete)** trên Docker Desktop để tránh mất dữ liệu đã khôi phục; chỉ cần bấm **Stop (hình vuông)** khi nghỉ và bấm **Play** để bật lại lần sau.
+* Không chạy các lệnh dọn rác toàn cục như `docker system prune` hay `docker volume prune` nếu máy đang cài thêm các dự án Docker khác.
 
-## API nhóm A4.7 trên máy trình bày
+## Khôi phục bản bàn giao đồng bộ 100% (A4.2.1 + A4.7)
 
-Máy trình bày của Phát đã có tài khoản `api.crm` và cấu hình local để chạy ví dụ tiếp nhận lead bằng API Odoo 18. Xem [hướng dẫn API nhóm A4.7](docs/HUONG_DAN_API_NHOM_A47.md).
+Để dựng nhanh hệ thống giống hệt máy chính (đủ HR, 11 lý do Lost, SMTP, layout chứng từ, Webhook A4.7 và 2 module tùy chỉnh) từ gói `vinamilk-final-ban-giao-20261208.zip` (nhận riêng qua kênh nội bộ, đặt vào thư mục `backups/`):
 
-```powershell
-.\scripts\demo_group_api.ps1
-```
-
-Để xuất environment local dùng với collection Postman trong thư mục `api`:
-
-```powershell
-.\scripts\demo_group_api.ps1 -ExportPostman
-```
-
-Cấu hình xác thực và environment local nằm trong `output`, được Git bỏ qua. Bộ API nhóm được chuẩn bị riêng cho máy trình bày; các thành viên làm quy trình cá nhân trên bản đang dùng của họ.
+1. **Chuẩn bị mã nguồn & môi trường**: Chạy `deps.cmd`, sao chép `.env.example` thành `.env` (điền mật khẩu hợp lệ) và đặt file zip vào `./backups/vinamilk-final-ban-giao-20261208.zip`.
+2. **Khởi động PostgreSQL & nạp backup qua `control.py`** (chạy trong project `vinamilk-odoo-lab-*` theo chốt an toàn của `control.py`):
+   ```powershell
+   docker compose -p vinamilk-odoo-lab-team up -d db
+   docker compose -p vinamilk-odoo-lab-team run --rm --no-deps -v "${PWD}/backups:/archive" -e VINAMILK_COMPOSE_PROJECT=vinamilk-odoo-lab-team -e VINAMILK_SNAPSHOT=vinamilk-final-ban-giao-20261208.zip --entrypoint python3 odoo /opt/vinamilk/scripts/control.py restore
+   ```
+   *(Lưu ý: `control.py restore` bật cờ `--neutralize` của Odoo để khóa gửi mail/webhook thật khi thử nghiệm; bật lại trong Settings / Technical nếu cần bắn thật).*
+3. **Mở hệ thống Web**: Chạy `docker compose -p vinamilk-odoo-lab-team up -d odoo` và đăng nhập tại `http://127.0.0.1:8069`.

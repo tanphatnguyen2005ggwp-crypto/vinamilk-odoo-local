@@ -6,6 +6,7 @@
 *.xlsm
 *.xlsb
 *.csv
+!/addons/**/security/ir.model.access.csv
 !/addons/vinamilk_crm_helpdesk/security/ir.model.access.csv
 *.tsv
 *.docx

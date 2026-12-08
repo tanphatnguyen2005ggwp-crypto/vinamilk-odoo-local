@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_decision_report_manager,vinamilk.decision.report.manager,model_vinamilk_decision_report,vinamilk_crm_helpdesk.group_value_manager,1,1,1,1
+access_decision_line_manager,vinamilk.decision.line.manager,model_vinamilk_decision_line,vinamilk_crm_helpdesk.group_value_manager,1,1,1,1
