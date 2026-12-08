@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="decision_report_company_rule" model="ir.rule">
+        <field name="name">Kỳ báo cáo quản trị theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_decision_report"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="decision_line_company_rule" model="ir.rule">
+        <field name="name">Dòng báo cáo quản trị theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_decision_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sla_policy_company_rule" model="ir.rule">
+        <field name="name">Chính sách SLA theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_sla_policy"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="recovery_case_company_rule" model="ir.rule">
+        <field name="name">Hồ sơ phục hồi theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_recovery_case"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="recovery_case_team_rule" model="ir.rule">
+        <field name="name">Nhân viên Helpdesk xem hồ sơ phục hồi của nhóm</field>
+        <field name="model_id" ref="model_vinamilk_recovery_case"/>
+        <field name="groups" eval="[(4, ref('helpdesk_mgmt.group_helpdesk_user_team'))]"/>
+        <field name="domain_force">['|', ('user_id', '=', user.id), ('team_id.user_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="recovery_case_manager_rule" model="ir.rule">
+        <field name="name">Quản lý xem toàn bộ hồ sơ phục hồi trong công ty</field>
+        <field name="model_id" ref="model_vinamilk_recovery_case"/>
+        <field name="groups" eval="[(4, ref('group_value_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <record id="recovery_event_company_rule" model="ir.rule">
+        <field name="name">Nhật ký phục hồi theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_recovery_event"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="quality_alert_company_rule" model="ir.rule">
+        <field name="name">Cảnh báo chất lượng theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_quality_alert"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="recovery_compensation_company_rule" model="ir.rule">
+        <field name="name">Đề xuất bù đắp theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_recovery_compensation"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="recovery_compensation_team_rule" model="ir.rule">
+        <field name="name">Nhân viên Helpdesk xem đề xuất bù đắp của mình hoặc nhóm</field>
+        <field name="model_id" ref="model_vinamilk_recovery_compensation"/>
+        <field name="groups" eval="[(4, ref('helpdesk_mgmt.group_helpdesk_user_team'))]"/>
+        <field name="domain_force">['|', ('requester_id', '=', user.id), ('case_id.team_id.user_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="recovery_compensation_manager_rule" model="ir.rule">
+        <field name="name">Quản lý xem toàn bộ đề xuất bù đắp trong công ty</field>
+        <field name="model_id" ref="model_vinamilk_recovery_compensation"/>
+        <field name="groups" eval="[(4, ref('group_value_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <record id="care_preference_company_rule" model="ir.rule">
+        <field name="name">Lựa chọn chăm sóc theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_care_preference"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="care_preference_own_rule" model="ir.rule">
+        <field name="name">Nhân viên quản lý lựa chọn chăm sóc do mình phụ trách</field>
+        <field name="model_id" ref="model_vinamilk_care_preference"/>
+        <field name="groups" eval="[(4, ref('group_value_user'))]"/>
+        <field name="domain_force">[('owner_id', '=', user.id)]</field>
+    </record>
+    <record id="care_preference_manager_rule" model="ir.rule">
+        <field name="name">Quản lý xem toàn bộ lựa chọn chăm sóc trong công ty</field>
+        <field name="model_id" ref="model_vinamilk_care_preference"/>
+        <field name="groups" eval="[(4, ref('group_value_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <record id="care_analysis_company_rule" model="ir.rule">
+        <field name="name">Kỳ phân tích mua lại theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_care_analysis"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="care_recommendation_company_rule" model="ir.rule">
+        <field name="name">Đề xuất mua lại theo công ty được phép</field>
+        <field name="model_id" ref="model_vinamilk_care_recommendation"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="care_recommendation_own_rule" model="ir.rule">
+        <field name="name">Nhân viên xử lý đề xuất mua lại được giao</field>
+        <field name="model_id" ref="model_vinamilk_care_recommendation"/>
+        <field name="groups" eval="[(4, ref('group_value_user'))]"/>
+        <field name="domain_force">[('owner_id', '=', user.id)]</field>
+    </record>
+    <record id="care_recommendation_manager_rule" model="ir.rule">
+        <field name="name">Quản lý xem toàn bộ đề xuất mua lại trong công ty</field>
+        <field name="model_id" ref="model_vinamilk_care_recommendation"/>
+        <field name="groups" eval="[(4, ref('group_value_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+</odoo>

@@ -6,8 +6,10 @@
 *.xlsm
 *.xlsb
 *.csv
+!/addons/vinamilk_crm_helpdesk/security/ir.model.access.csv
 *.tsv
 *.docx
+!/docs/Tim_hieu_API_Nhom_A47.docx
 *.sql
 *.dump
 *.bak
@@ -30,4 +32,5 @@ __pycache__/
 /filestore/
 /pgdata/
 /output/
+/api/*.local.json
 /vendor/

@@ -7,6 +7,8 @@ WORKBOOK_NAME = "Du_lieu_CRM_Vinamilk_6_thang.xlsx"
 ORDER_SUBJECT = "Trạng thái Excel — "
 MODULES = ("crm", "contacts", "sale_management", "mail", "account", "l10n_vn")
 CUSTOM_ADDON = "vinamilk_crm_helpdesk"
+REPORTING_ADDON = "vinamilk_crm_reporting"
+CUSTOM_ADDONS = (CUSTOM_ADDON, REPORTING_ADDON)
 ADMINS = (
     ("24521307@gm.uit.edu.vn", "Quản trị dự án 24521307"),
     ("24521215@gm.uit.edu.vn", "Quản trị dự án 24521215"),

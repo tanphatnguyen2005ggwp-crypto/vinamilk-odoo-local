@@ -53,6 +53,17 @@ Odoo có sẵn logo Vinamilk, **18 sản phẩm kèm ảnh, 40 khách hàng, 25 
 
 Bốn tài khoản MSSV dùng `TEAM_ADMIN_PASSWORD`. Năm tài khoản nhân viên dùng `STAFF_PASSWORD`. Xem [hướng dẫn các quy trình demo](docs/HUONG_DAN_QUY_TRINH_CRM.md).
 
+Ứng dụng **Giá trị khách hàng** có hoạt động chi phí ABC, kỳ phân tích đóng góp, CLV theo giả định và chăm sóc chu kỳ mua lại. Xem [hướng dẫn chi phí và CLV](docs/HUONG_DAN_CHI_PHI_CLV.md). Ngoài ra, hệ thống có **Phục hồi dịch vụ SLA, cảnh báo chất lượng lô** (module `vinamilk_crm_helpdesk` – A4.9.1 & A4.10) và ứng dụng **Báo cáo quản trị CRM** 4 màn hình (module `vinamilk_crm_reporting` – A4.9.2); xem chi tiết tại [hướng dẫn phục hồi, mua lại và báo cáo quản trị](docs/HUONG_DAN_PHUC_HOI_MUA_LAI_BAO_CAO.md). Lần cài mới tự tạo 36 khoản chi phí lịch sử, chính sách SLA mẫu, kỳ chu kỳ mua lại và kỳ báo cáo quản trị 06–11/2026. Giá vốn nguồn được ghi nhãn ước tính, còn kỳ hạn và các tỷ lệ dự báo là đầu vào có thể điều chỉnh.
+
+Nếu máy đã cài bản cũ, sao lưu database và filestore trước khi cập nhật. Sau khi lấy code mới, chạy các lệnh trong PowerShell tại repo.
+
+```powershell
+.\deps.cmd
+docker compose stop odoo
+docker compose run --rm -T --no-deps odoo upgrade
+docker compose up -d --wait
+```
+
 ## Mở lại Odoo sau khi cài
 
 ```powershell
@@ -60,3 +71,19 @@ docker compose up -d --wait
 ```
 
 Gói dữ liệu ở `docker/seed/vinamilk-odoo-data-ec213-v1.tar` đã nằm đúng chỗ khi clone hoặc pull.
+
+## API nhóm A4.7 trên máy trình bày
+
+Máy trình bày của Phát đã có tài khoản `api.crm` và cấu hình local để chạy ví dụ tiếp nhận lead bằng API Odoo 18. Xem [hướng dẫn API nhóm A4.7](docs/HUONG_DAN_API_NHOM_A47.md).
+
+```powershell
+.\scripts\demo_group_api.ps1
+```
+
+Để xuất environment local dùng với collection Postman trong thư mục `api`:
+
+```powershell
+.\scripts\demo_group_api.ps1 -ExportPostman
+```
+
+Cấu hình xác thực và environment local nằm trong `output`, được Git bỏ qua. Bộ API nhóm được chuẩn bị riêng cho máy trình bày; các thành viên làm quy trình cá nhân trên bản đang dùng của họ.

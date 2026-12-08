@@ -1,0 +1,420 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- SLA Policy Views -->
+    <record id="sla_policy_list" model="ir.ui.view">
+        <field name="name">vinamilk.sla.policy.list</field>
+        <field name="model">vinamilk.sla.policy</field>
+        <field name="arch" type="xml">
+            <list string="Cam kết SLA phục hồi dịch vụ">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="category_id" placeholder="Tất cả loại"/>
+                <field name="priority" placeholder="Mọi mức độ"/>
+                <field name="response_hours"/>
+                <field name="resolution_hours"/>
+                <field name="approval_limit"/>
+                <field name="escalation_user_id"/>
+                <field name="quality_threshold"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="sla_policy_form" model="ir.ui.view">
+        <field name="name">vinamilk.sla.policy.form</field>
+        <field name="model">vinamilk.sla.policy</field>
+        <field name="arch" type="xml">
+            <form string="Cam kết phục hồi dịch vụ">
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="Tên chính sách SLA"/></h1></div>
+                    <group>
+                        <group string="Phạm vi áp dụng">
+                            <field name="active" invisible="True"/>
+                            <field name="sequence"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="currency_id" invisible="True"/>
+                            <field name="category_id" placeholder="Để trống: áp dụng mọi loại khiếu nại"/>
+                            <field name="priority"/>
+                            <field name="calendar_id"/>
+                        </group>
+                        <group string="Thời hạn SLA &amp; Chuyển cấp">
+                            <field name="response_hours"/>
+                            <field name="resolution_hours"/>
+                            <field name="reminder_hours"/>
+                            <field name="approval_limit"/>
+                            <field name="escalation_user_id"/>
+                        </group>
+                    </group>
+                    <group string="Ngưỡng cảnh báo chất lượng theo lô sản phẩm">
+                        <group><field name="quality_threshold"/></group>
+                        <group><field name="quality_window_days"/></group>
+                    </group>
+                    <group string="Ghi chú chính sách">
+                        <field name="notes" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="sla_policy_action" model="ir.actions.act_window">
+        <field name="name">Chính sách SLA phục hồi</field>
+        <field name="res_model">vinamilk.sla.policy</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Recovery Case Views -->
+    <record id="recovery_case_list" model="ir.ui.view">
+        <field name="name">vinamilk.recovery.case.list</field>
+        <field name="model">vinamilk.recovery.case</field>
+        <field name="arch" type="xml">
+            <list string="Hồ sơ phục hồi trải nghiệm" create="false" delete="false"
+                  decoration-danger="response_late or resolution_late">
+                <field name="received_at"/>
+                <field name="ticket_id"/>
+                <field name="partner_id"/>
+                <field name="category_id"/>
+                <field name="user_id"/>
+                <field name="response_due" optional="show"/>
+                <field name="first_response_at" optional="show"/>
+                <field name="resolution_due" optional="show"/>
+                <field name="resolved_at" optional="show"/>
+                <field name="response_late" optional="show"/>
+                <field name="resolution_late" optional="show"/>
+                <field name="is_quality_case" optional="hide"/>
+                <field name="lot_code" optional="show"/>
+                <field name="satisfaction_score" optional="show"/>
+                <field name="closed" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="recovery_case_form" model="ir.ui.view">
+        <field name="name">vinamilk.recovery.case.form</field>
+        <field name="model">vinamilk.recovery.case</field>
+        <field name="arch" type="xml">
+            <form string="Hồ sơ phục hồi trải nghiệm" create="false" delete="false">
+                <header>
+                    <button name="action_first_response" string="Xác nhận phản hồi đầu tiên" type="object"
+                            class="oe_highlight" invisible="not monitoring_enabled or first_response_at"/>
+                    <button name="action_resolve" string="Xác nhận giải quyết SLA" type="object"
+                            class="oe_highlight" invisible="not monitoring_enabled or resolved_at or not closed"/>
+                    <button name="action_record_feedback" string="Chốt khảo sát hài lòng" type="object"
+                            class="oe_highlight" invisible="not closed or feedback_at"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_compensation" type="object" class="oe_stat_button" icon="fa-gift">
+                            <span class="o_stat_text">Đề xuất bù đắp</span>
+                        </button>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="monitoring_enabled">
+                        Ticket lịch sử từ nguồn đối soát: không áp SLA hồi tố, vẫn cho phép truy vết lô sản phẩm và khảo sát.
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="ticket_id" readonly="True"/></h1>
+                    </div>
+                    <group>
+                        <group string="Thông tin khiếu nại">
+                            <field name="company_id" invisible="True"/>
+                            <field name="currency_id" invisible="True"/>
+                            <field name="partner_id" readonly="True"/>
+                            <field name="team_id" readonly="True"/>
+                            <field name="user_id" readonly="True"/>
+                            <field name="category_id" readonly="True"/>
+                            <field name="channel_id" readonly="True"/>
+                            <field name="closed" readonly="True"/>
+                        </group>
+                        <group string="Cam kết SLA &amp; Mốc xử lý">
+                            <field name="policy_id" readonly="True"/>
+                            <field name="monitoring_enabled" readonly="True"/>
+                            <field name="received_at" readonly="True"/>
+                            <field name="response_due" readonly="True" invisible="not monitoring_enabled"/>
+                            <field name="first_response_at" readonly="True"/>
+                            <field name="response_late" readonly="True" invisible="not monitoring_enabled"/>
+                            <field name="resolution_due" readonly="True" invisible="not monitoring_enabled"/>
+                            <field name="resolved_at" readonly="True"/>
+                            <field name="resolution_late" readonly="True" invisible="not monitoring_enabled"/>
+                            <field name="approval_limit" readonly="True"/>
+                            <field name="escalation_user_id" readonly="True"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Phản hồi &amp; Giải quyết">
+                            <group>
+                                <field name="response_note" placeholder="Nội dung đã liên hệ/phản hồi đầu tiên với khách hàng..." readonly="bool(first_response_at)"/>
+                                <field name="resolution_note" placeholder="Căn cứ và phương án đã giải quyết dứt điểm..." readonly="bool(resolved_at)"/>
+                            </group>
+                        </page>
+                        <page string="Truy xuất chất lượng lô sản phẩm">
+                            <group>
+                                <group>
+                                    <field name="is_quality_case"/>
+                                    <field name="product_id"/>
+                                </group>
+                                <group>
+                                    <field name="lot_code" placeholder="VD: LOT202611A"/>
+                                    <field name="expiry_date"/>
+                                </group>
+                            </group>
+                            <field name="quality_alert_ids" readonly="True">
+                                <list create="false" edit="false" delete="false">
+                                    <field name="product_id"/>
+                                    <field name="lot_code"/>
+                                    <field name="case_count"/>
+                                    <field name="state" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Khảo sát hài lòng sau xử lý">
+                            <group>
+                                <group>
+                                    <field name="satisfaction_score" readonly="bool(feedback_at)"/>
+                                    <field name="feedback_at" readonly="True"/>
+                                    <field name="feedback_user_id" readonly="True"/>
+                                </group>
+                                <group>
+                                    <field name="feedback" readonly="bool(feedback_at)" placeholder="Ý kiến khách hàng sau khi đóng ticket (điểm 1-5)..."/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Đề xuất bù đắp &amp; Nhật ký">
+                            <separator string="Các đề xuất bù đắp"/>
+                            <field name="compensation_ids" readonly="True">
+                                <list create="false" edit="false" delete="false">
+                                    <field name="name"/>
+                                    <field name="type"/>
+                                    <field name="amount"/>
+                                    <field name="above_limit"/>
+                                    <field name="requester_id"/>
+                                    <field name="approver_id"/>
+                                    <field name="state" widget="badge"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                </list>
+                            </field>
+                            <separator string="Nhật ký nhắc việc &amp; chuyển cấp tự động"/>
+                            <field name="event_ids" readonly="True">
+                                <list create="false" edit="false" delete="false">
+                                    <field name="kind"/>
+                                    <field name="assigned_user_id"/>
+                                    <field name="activity_id"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="recovery_case_search" model="ir.ui.view">
+        <field name="name">vinamilk.recovery.case.search</field>
+        <field name="model">vinamilk.recovery.case</field>
+        <field name="arch" type="xml">
+            <search string="Hồ sơ phục hồi trải nghiệm">
+                <field name="ticket_id"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <field name="product_id"/>
+                <field name="lot_code"/>
+                <filter name="open_tickets" string="Ticket đang mở" domain="[('closed', '=', False)]"/>
+                <filter name="quality_cases" string="Phản ánh chất lượng" domain="[('is_quality_case', '=', True)]"/>
+                <filter name="awaiting_feedback" string="Chờ khảo sát hài lòng" domain="[('closed', '=', True), ('feedback_at', '=', False)]"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_category" string="Loại khiếu nại" context="{'group_by': 'category_id'}"/>
+                    <filter name="group_user" string="Người xử lý" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_channel" string="Kênh tiếp nhận" context="{'group_by': 'channel_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="recovery_case_action" model="ir.actions.act_window">
+        <field name="name">Hồ sơ phục hồi SLA</field>
+        <field name="res_model">vinamilk.recovery.case</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="recovery_case_search"/>
+    </record>
+
+    <!-- Recovery Compensation Views -->
+    <record id="recovery_compensation_list" model="ir.ui.view">
+        <field name="name">vinamilk.recovery.compensation.list</field>
+        <field name="model">vinamilk.recovery.compensation</field>
+        <field name="arch" type="xml">
+            <list string="Đề xuất và phê duyệt bù đắp" decoration-warning="state == 'submitted'" decoration-success="state == 'executed'">
+                <field name="name"/>
+                <field name="case_id"/>
+                <field name="partner_id"/>
+                <field name="type"/>
+                <field name="amount" sum="Tổng đề xuất"/>
+                <field name="above_limit"/>
+                <field name="requester_id"/>
+                <field name="approver_id" optional="show"/>
+                <field name="cost_id" optional="show"/>
+                <field name="state" widget="badge"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="recovery_compensation_form" model="ir.ui.view">
+        <field name="name">vinamilk.recovery.compensation.form</field>
+        <field name="model">vinamilk.recovery.compensation</field>
+        <field name="arch" type="xml">
+            <form string="Đề xuất bù đắp dịch vụ">
+                <header>
+                    <button name="action_submit" string="Trình quản lý duyệt" type="object" class="oe_highlight" invisible="state != 'draft'"/>
+                    <button name="action_approve" string="Phê duyệt" type="object" class="oe_highlight"
+                            groups="vinamilk_crm_helpdesk.group_value_manager" invisible="state != 'submitted'"/>
+                    <button name="action_reject" string="Từ chối" type="object"
+                            groups="vinamilk_crm_helpdesk.group_value_manager" invisible="state != 'submitted'"/>
+                    <button name="action_execute" string="Xác nhận thực hiện &amp; ghi chi phí" type="object"
+                            class="oe_highlight" invisible="state != 'approved'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,executed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="VD: Giao bù 1 lốc sữa tươi SP001" readonly="state != 'draft'"/></h1>
+                    </div>
+                    <group>
+                        <group string="Nội dung đề nghị">
+                            <field name="company_id" invisible="True"/>
+                            <field name="currency_id" invisible="True"/>
+                            <field name="case_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="partner_id" readonly="True"/>
+                            <field name="type" readonly="state != 'draft'"/>
+                            <field name="amount" readonly="state != 'draft'"/>
+                            <field name="above_limit" readonly="True"/>
+                        </group>
+                        <group string="Thẩm định &amp; Hạch toán chi phí ABC">
+                            <field name="requester_id" readonly="True"/>
+                            <field name="submitted_at" readonly="True" invisible="not submitted_at"/>
+                            <field name="approver_id" readonly="True" invisible="not approver_id"/>
+                            <field name="approved_at" readonly="True" invisible="not approved_at"/>
+                            <field name="rate_id" domain="[('company_id', '=', company_id)]"
+                                   readonly="state in ('rejected', 'executed')" options="{'no_create': True}"/>
+                            <field name="cost_id" readonly="True" invisible="not cost_id"/>
+                            <field name="executed_at" readonly="True" invisible="not executed_at"/>
+                        </group>
+                    </group>
+                    <group string="Lý do đề nghị bù đắp">
+                        <field name="reason" nolabel="1" colspan="2" readonly="state != 'draft'"
+                               placeholder="Mô tả nguyên nhân khiếu nại và căn cứ đề xuất mức bù đắp..."/>
+                    </group>
+                    <group string="Căn cứ thực hiện thực tế (bắt buộc trước khi ghi chi phí)" invisible="state == 'draft'">
+                        <field name="execution_note" nolabel="1" colspan="2" readonly="state in ('rejected', 'executed')"
+                               placeholder="Ghi biên bản giao bù / mã phiếu / xác nhận của khách hàng..."/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="recovery_compensation_search" model="ir.ui.view">
+        <field name="name">vinamilk.recovery.compensation.search</field>
+        <field name="model">vinamilk.recovery.compensation</field>
+        <field name="arch" type="xml">
+            <search string="Đề xuất bù đắp">
+                <field name="name"/>
+                <field name="case_id"/>
+                <field name="partner_id"/>
+                <field name="requester_id"/>
+                <filter name="waiting_approval" string="Chờ duyệt" domain="[('state', '=', 'submitted')]"/>
+                <filter name="approved" string="Đã duyệt chờ thực hiện" domain="[('state', '=', 'approved')]"/>
+                <filter name="executed" string="Đã ghi chi phí" domain="[('state', '=', 'executed')]"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_state" string="Trạng thái" context="{'group_by': 'state'}"/>
+                    <filter name="group_type" string="Hình thức" context="{'group_by': 'type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="recovery_compensation_action" model="ir.actions.act_window">
+        <field name="name">Đề xuất bù đắp dịch vụ</field>
+        <field name="res_model">vinamilk.recovery.compensation</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="recovery_compensation_search"/>
+    </record>
+
+    <!-- Quality Alert Views -->
+    <record id="quality_alert_list" model="ir.ui.view">
+        <field name="name">vinamilk.quality.alert.list</field>
+        <field name="model">vinamilk.quality.alert</field>
+        <field name="arch" type="xml">
+            <list string="Cảnh báo chất lượng theo lô sản phẩm" create="false" delete="false"
+                  decoration-danger="state == 'open'">
+                <field name="product_id"/>
+                <field name="lot_code"/>
+                <field name="case_count"/>
+                <field name="state" widget="badge"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="quality_alert_form" model="ir.ui.view">
+        <field name="name">vinamilk.quality.alert.form</field>
+        <field name="model">vinamilk.quality.alert</field>
+        <field name="arch" type="xml">
+            <form string="Cảnh báo chất lượng cùng lô" create="false" delete="false">
+                <header>
+                    <field name="state" widget="statusbar" options="{'clickable': '1'}" statusbar_visible="open,reviewed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_cases" type="object" class="oe_stat_button" icon="fa-exclamation-triangle">
+                            <field name="case_count" string="Hồ sơ phản ánh" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="company_id" readonly="True" groups="base.group_multi_company"/>
+                            <field name="product_id" readonly="True"/>
+                        </group>
+                        <group>
+                            <field name="lot_code" readonly="True"/>
+                        </group>
+                    </group>
+                    <group string="Kết quả rà soát chất lượng của quản lý">
+                        <field name="review_note" nolabel="1" colspan="2"
+                               placeholder="Ghi kết quả kiểm tra kho, đối chiếu nhà cung cấp/nhà máy và hướng xử lý lô hàng..."/>
+                    </group>
+                    <group string="Các hồ sơ phục hồi cùng lô">
+                        <field name="case_ids" nolabel="1" colspan="2" readonly="True"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="quality_alert_action" model="ir.actions.act_window">
+        <field name="name">Cảnh báo chất lượng lô</field>
+        <field name="res_model">vinamilk.quality.alert</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Smart Button on Helpdesk Ticket Form -->
+    <record id="ticket_recovery_form_inherit" model="ir.ui.view">
+        <field name="name">helpdesk.ticket.form.vinamilk.recovery</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id" ref="helpdesk_mgmt_sale.ticket_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_view_sale_orders']" position="after">
+                <button name="action_recovery_case" type="object" class="oe_stat_button" icon="fa-shield"
+                        groups="helpdesk_mgmt.group_helpdesk_user_team">
+                    <span class="o_stat_text">Phục hồi SLA</span>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Menus under Helpdesk -->
+    <menuitem id="helpdesk_recovery_menu" name="Phục hồi dịch vụ"
+              parent="helpdesk_mgmt.helpdesk_ticket_main_menu" sequence="15"
+              groups="helpdesk_mgmt.group_helpdesk_user_team"/>
+    <menuitem id="recovery_case_menu" name="Hồ sơ phục hồi SLA"
+              parent="helpdesk_recovery_menu" action="recovery_case_action" sequence="10"/>
+    <menuitem id="recovery_compensation_menu" name="Đề xuất bù đắp"
+              parent="helpdesk_recovery_menu" action="recovery_compensation_action" sequence="20"/>
+    <menuitem id="quality_alert_menu" name="Cảnh báo chất lượng lô"
+              parent="helpdesk_recovery_menu" action="quality_alert_action" sequence="30"/>
+    <menuitem id="sla_policy_menu" name="Chính sách SLA phục hồi"
+              parent="helpdesk_mgmt.helpdesk_ticket_config_main_menu" action="sla_policy_action" sequence="55"
+              groups="vinamilk_crm_helpdesk.group_value_manager"/>
+</odoo>

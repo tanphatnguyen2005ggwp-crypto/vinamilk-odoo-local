@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import psycopg2
 from psycopg2 import sql
 
-from project import CUSTOM_ADDON, MODULES, READY_KEY
+from project import CUSTOM_ADDON, CUSTOM_ADDONS, MODULES, READY_KEY
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -152,20 +152,29 @@ def lock_database(cursor, database):
 
 def customize(config, database, update):
     for relative in (
-        f"addons/{CUSTOM_ADDON}/__manifest__.py",
+        *(f"addons/{addon}/__manifest__.py" for addon in CUSTOM_ADDONS),
         "oca/helpdesk_mgmt/__manifest__.py",
         "oca/helpdesk_mgmt_sale/__manifest__.py",
     ):
         if not (ROOT / relative).is_file():
             sys.exit(f"Thiếu {relative}. Chạy deps.cmd rồi khởi tạo lại container.")
-    installed = modules_installed(database, (CUSTOM_ADDON,))
-    if update or not installed:
+    installed_list = [addon for addon in CUSTOM_ADDONS if modules_installed(database, (addon,))]
+    missing_list = [addon for addon in CUSTOM_ADDONS if addon not in installed_list]
+    if update and installed_list:
         subprocess.run(
             [ENTRYPOINT, "odoo", "-c", str(config), "-d", database, "--no-http",
-             "--stop-after-init", "--without-demo=all", "-u" if installed else "-i", CUSTOM_ADDON],
+             "--stop-after-init", "--without-demo=all", "-u", ",".join(installed_list)],
+            check=True,
+        )
+    if missing_list:
+        subprocess.run(
+            [ENTRYPOINT, "odoo", "-c", str(config), "-d", database, "--no-http",
+             "--stop-after-init", "--without-demo=all", "-i", ",".join(missing_list)],
             check=True,
         )
     run_shell(config, database, "migrate_helpdesk.py")
+    run_shell(config, database, "migrate_customer_value.py")
+    run_shell(config, database, "migrate_stage2.py")
 
 
 def bootstrap(cursor, config, database):
@@ -208,9 +217,11 @@ def main():
         "verify": "verify_odoo.py", "baseline": "baseline.py", "verify-helpdesk": "verify_helpdesk.py",
         "test-helpdesk": "test_helpdesk.py", "verify-workflow": "verify_workflow.py",
         "verify-reports": "verify_reports.py",
+        "verify-customer-value": "verify_customer_value.py",
+        "verify-stage2": "verify_stage2.py",
     }
-    if mode not in (*scripts, "web", "bootstrap", "backup", "restore", "upgrade"):
-        sys.exit("Chọn web, bootstrap, source, verify, check-login, baseline, backup, restore hoặc upgrade.")
+    if mode not in (*scripts, "web", "bootstrap", "backup", "restore", "upgrade", "test-addons"):
+        sys.exit("Chọn web, bootstrap, source, verify, check-login, baseline, backup, restore, upgrade hoặc test-addons.")
     database = os.environ["ODOO_DB_NAME"]
     if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", database) or database in {"postgres", "template0", "template1"}:
         sys.exit("ODOO_DB_NAME không hợp lệ. Dùng chữ thường, số hoặc dấu gạch dưới, bắt đầu bằng chữ.")
@@ -234,6 +245,16 @@ def main():
                     return
         if not ready(database):
             sys.exit(f"Database {database} chưa nhập dữ liệu xong. Chạy lại bootstrap.")
+        if mode == "test-addons":
+            if not os.environ.get("VINAMILK_COMPOSE_PROJECT", "").startswith("vinamilk-odoo-lab-"):
+                sys.exit("Chỉ chạy test-addons trên project thử riêng vinamilk-odoo-lab-*.")
+            subprocess.run(
+                [ENTRYPOINT, "odoo", "-c", str(config), "-d", database,
+                 "--stop-after-init", "--without-demo=all", "--test-enable",
+                 "--test-tags", ",".join(f"/{addon}" for addon in CUSTOM_ADDONS)],
+                check=True,
+            )
+            return
         if mode in scripts:
             run_shell(config, database, scripts[mode])
         else:

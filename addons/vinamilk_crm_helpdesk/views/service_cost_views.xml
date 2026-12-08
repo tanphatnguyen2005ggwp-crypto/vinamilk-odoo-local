@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="service_cost_list" model="ir.ui.view">
+        <field name="name">vinamilk.service.cost.list</field>
+        <field name="model">vinamilk.service.cost</field>
+        <field name="arch" type="xml">
+            <list string="Chi phí phục vụ" decoration-muted="state == 'cancel'">
+                <field name="date"/>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="activity_type_id"/>
+                <field name="user_id"/>
+                <field name="duration_minutes" sum="Tổng số phút"/>
+                <field name="costing_basis" optional="show"/>
+                <field name="total_cost" sum="Tổng chi phí"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="order_id" optional="hide"/>
+                <field name="ticket_id" optional="hide"/>
+                <field name="source_code" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="service_cost_form" model="ir.ui.view">
+        <field name="name">vinamilk.service.cost.form</field>
+        <field name="model">vinamilk.service.cost</field>
+        <field name="arch" type="xml">
+            <form string="Chi phí phục vụ">
+                <header>
+                    <button name="action_done" string="Hoàn thành" type="object" class="oe_highlight" invisible="state != 'draft' or source_code"/>
+                    <button name="action_cancel" string="Hủy" type="object" invisible="state != 'draft' or source_code"/>
+                    <button name="action_reset_draft" string="Đưa về nháp" type="object" groups="vinamilk_crm_helpdesk.group_value_manager" invisible="state == 'draft' or source_code"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,done,cancel"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="alert" invisible="not source_code">Khoản lịch sử giữ nguyên tổng tiền từ nguồn. Số phút được lưu để phân tích, tổng này đã bao gồm các thành phần chi phí được ghi trong nguồn.</div>
+                    <div class="oe_title"><h1><field name="name" placeholder="Nội dung phục vụ khách hàng" readonly="state != 'draft' or source_code"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft' or source_code"/>
+                            <field name="company_id" invisible="True"/>
+                            <field name="currency_id" invisible="True"/>
+                            <field name="date" readonly="state != 'draft' or source_code"/>
+                            <field name="partner_id" readonly="state != 'draft' or source_code"/>
+                            <field name="activity_type_id" readonly="state != 'draft' or source_code"/>
+                            <field name="user_id" readonly="state != 'draft' or source_code"/>
+                        </group>
+                        <group>
+                            <field name="order_id" domain="[('partner_id', '=', partner_id), ('company_id', '=', company_id)]" readonly="state != 'draft' or source_code" options="{'no_create': True}"/>
+                            <field name="ticket_id" domain="[('partner_id', '=', partner_id), ('company_id', '=', company_id)]" readonly="state != 'draft' or source_code" options="{'no_create': True}"/>
+                            <field name="costing_basis" readonly="state != 'draft' or source_code"/>
+                            <field name="duration_minutes" readonly="state != 'draft' or source_code"/>
+                        </group>
+                    </group>
+                    <group string="Tính chi phí" invisible="costing_basis != 'time_abc'">
+                        <group>
+                            <field name="rate_id" domain="[('company_id', '=', company_id)]" readonly="state != 'draft' or source_code" options="{'no_create': True}"/>
+                            <field name="rate_per_minute" readonly="True"/>
+                            <field name="labor_cost" readonly="True"/>
+                        </group>
+                        <group>
+                            <field name="direct_cost" readonly="state != 'draft' or source_code"/>
+                            <field name="recovery_cost" readonly="state != 'draft' or source_code"/>
+                        </group>
+                    </group>
+                    <group invisible="costing_basis != 'legacy_total'"><field name="recorded_total" readonly="state != 'draft' or source_code"/></group>
+                    <group><field name="total_cost" readonly="True"/></group>
+                    <notebook>
+                        <page string="Nội dung và nguồn">
+                            <field name="note" readonly="state != 'draft' or source_code" placeholder="Ghi việc đã thực hiện và căn cứ chi phí trực tiếp hoặc bù đắp."/>
+                            <group invisible="not source_code">
+                                <field name="source_code" readonly="True"/>
+                                <field name="source_note" readonly="True"/>
+                                <field name="source_message_id" readonly="True" groups="vinamilk_crm_helpdesk.group_value_manager"/>
+                                <field name="source_workbook_sha256" readonly="True" groups="vinamilk_crm_helpdesk.group_value_manager"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="service_cost_search" model="ir.ui.view">
+        <field name="name">vinamilk.service.cost.search</field>
+        <field name="model">vinamilk.service.cost</field>
+        <field name="arch" type="xml">
+            <search string="Chi phí phục vụ">
+                <field name="name"/><field name="partner_id"/><field name="user_id"/><field name="source_code"/>
+                <filter name="my_costs" string="Được giao cho tôi" domain="[('user_id', '=', uid)]"/>
+                <filter name="done" string="Đã hoàn thành" domain="[('state', '=', 'done')]"/>
+                <filter name="draft" string="Cần hoàn thành" domain="[('state', '=', 'draft')]"/>
+                <filter name="source" string="Lịch sử từ nguồn" domain="[('source_code', '!=', False)]"/>
+                <separator/>
+                <filter name="date" string="Ngày phục vụ" date="date"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_customer" string="Khách hàng" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_type" string="Loại hoạt động" context="{'group_by': 'activity_type_id'}"/>
+                    <filter name="group_user" string="Người thực hiện" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_date" string="Tháng" context="{'group_by': 'date:month'}"/>
+                    <filter name="group_basis" string="Cách tính chi phí" context="{'group_by': 'costing_basis'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="service_cost_pivot" model="ir.ui.view">
+        <field name="name">vinamilk.service.cost.pivot</field>
+        <field name="model">vinamilk.service.cost</field>
+        <field name="arch" type="xml">
+            <pivot string="Chi phí phục vụ">
+                <field name="activity_type_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="duration_minutes" type="measure"/>
+                <field name="labor_cost" type="measure"/>
+                <field name="direct_cost" type="measure"/>
+                <field name="recovery_cost" type="measure"/>
+                <field name="total_cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="service_cost_graph" model="ir.ui.view">
+        <field name="name">vinamilk.service.cost.graph</field>
+        <field name="model">vinamilk.service.cost</field>
+        <field name="arch" type="xml"><graph string="Chi phí phục vụ" type="bar"><field name="activity_type_id"/><field name="total_cost" type="measure"/></graph></field>
+    </record>
+    <record id="service_cost_action" model="ir.actions.act_window">
+        <field name="name">Chi phí phục vụ</field>
+        <field name="res_model">vinamilk.service.cost</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="search_view_id" ref="service_cost_search"/>
+        <field name="context">{'search_default_done': 1}</field>
+        <field name="help" type="html"><p>Ghi nhận thời gian và chi phí theo khách hàng. Chỉ khoản đã hoàn thành được đưa vào kỳ phân tích.</p></field>
+    </record>
+
+    <record id="cost_rate_list" model="ir.ui.view">
+        <field name="name">vinamilk.cost.rate.list</field>
+        <field name="model">vinamilk.cost.rate</field>
+        <field name="arch" type="xml"><list string="Đơn giá phục vụ"><field name="name"/><field name="monthly_cost_pool" groups="vinamilk_crm_helpdesk.group_value_manager"/><field name="practical_capacity_minutes" groups="vinamilk_crm_helpdesk.group_value_manager"/><field name="cost_per_minute"/><field name="currency_id" column_invisible="True"/><field name="company_id" groups="base.group_multi_company"/></list></field>
+    </record>
+    <record id="cost_rate_form" model="ir.ui.view">
+        <field name="name">vinamilk.cost.rate.form</field>
+        <field name="model">vinamilk.cost.rate</field>
+        <field name="arch" type="xml">
+            <form string="Đơn giá phục vụ"><sheet>
+                <div class="oe_title"><h1><field name="name"/></h1></div>
+                <group><field name="active" invisible="True"/><field name="company_id" groups="base.group_multi_company"/><field name="currency_id" invisible="True"/><field name="monthly_cost_pool" groups="vinamilk_crm_helpdesk.group_value_manager"/><field name="practical_capacity_minutes" groups="vinamilk_crm_helpdesk.group_value_manager"/><field name="cost_per_minute" readonly="True"/></group>
+                <div class="alert alert-info" role="alert">Đơn giá mỗi phút bằng quỹ chi phí chia cho số phút công suất thực tế. Chính sách minh họa cần được doanh nghiệp xác nhận trước khi dùng vận hành. Khoản đã hoàn thành giữ đơn giá đã chốt.</div>
+            </sheet></form>
+        </field>
+    </record>
+    <record id="cost_rate_action" model="ir.actions.act_window">
+        <field name="name">Đơn giá phục vụ</field><field name="res_model">vinamilk.cost.rate</field><field name="view_mode">list,form</field>
+    </record>
+</odoo>

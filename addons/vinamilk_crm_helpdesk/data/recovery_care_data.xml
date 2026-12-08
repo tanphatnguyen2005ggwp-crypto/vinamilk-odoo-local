@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="activity_recovery_todo" model="mail.activity.type">
+        <field name="name">Xử lý phục hồi dịch vụ</field>
+        <field name="res_model">vinamilk.recovery.case</field>
+    </record>
+    <record id="activity_recovery_cost" model="mail.activity.type">
+        <field name="name">Bù đắp phục hồi dịch vụ</field>
+    </record>
+    <record id="care_repurchase_activity" model="mail.activity.type">
+        <field name="name">Nhắc mua lại theo chu kỳ</field>
+        <field name="category">phonecall</field>
+        <field name="res_model">vinamilk.care.recommendation</field>
+    </record>
+    <record id="ir_cron_recovery_monitor" model="ir.cron">
+        <field name="name">Vinamilk · Theo dõi SLA phục hồi dịch vụ và cảnh báo lô</field>
+        <field name="model_id" ref="model_vinamilk_recovery_case"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_monitor()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

@@ -1,0 +1,508 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Shared Search & Form View for Decision Lines -->
+    <record id="decision_line_search" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.search</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <search string="Dữ liệu báo cáo quản trị">
+                <field name="report_id"/>
+                <field name="partner_id"/>
+                <field name="source_id"/>
+                <field name="team_id"/>
+                <field name="user_id"/>
+                <field name="channel_id"/>
+                <field name="category_id"/>
+                <field name="product_category_id"/>
+                <filter name="included" string="Trong phạm vi phân bổ" domain="[('allocation', '=', 'included')]"/>
+                <filter name="unallocated" string="Chi phí chưa phân bổ" domain="[('allocation', '=', 'unallocated')]"/>
+                <filter name="unattributed" string="Đơn chưa gắn cơ hội" domain="[('allocation', '=', 'unattributed')]"/>
+                <filter name="negative_contribution" string="Đóng góp âm" domain="[('contribution', '&lt;', 0)]"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_month" string="Tháng" context="{'group_by': 'month:month'}"/>
+                    <filter name="group_team" string="Nhóm Sales" context="{'group_by': 'team_id'}"/>
+                    <filter name="group_source" string="Nguồn lead" context="{'group_by': 'source_id'}"/>
+                    <filter name="group_user" string="Nhân viên" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_partner" string="Khách hàng" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_category" string="Loại khiếu nại" context="{'group_by': 'category_id'}"/>
+                    <filter name="group_channel" string="Kênh khiếu nại" context="{'group_by': 'channel_id'}"/>
+                    <filter name="group_prod_categ" string="Nhóm sản phẩm" context="{'group_by': 'product_category_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="decision_line_form" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.form</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <form string="Chi tiết dòng báo cáo quản trị" create="false" edit="false" delete="false">
+                <header>
+                    <button name="action_leads" string="Mở Lead/Cơ hội" type="object" invisible="kind != 'lead_source'"/>
+                    <button name="action_orders" string="Mở Đơn xác nhận" type="object" invisible="kind == 'service_quality'"/>
+                    <button name="action_costs" string="Mở Chi phí phục vụ" type="object" invisible="kind == 'lead_source'"/>
+                    <button name="action_tickets" string="Mở Ticket" type="object" invisible="kind != 'service_quality'"/>
+                    <button name="action_cases" string="Mở Hồ sơ SLA" type="object" invisible="kind != 'service_quality'"/>
+                    <button name="action_compensations" string="Mở Đề xuất bù đắp" type="object" invisible="kind != 'service_quality'"/>
+                    <button name="action_cares" string="Mở Đề xuất chăm sóc" type="object" invisible="kind != 'repurchase'"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Chiều phân tích">
+                            <field name="report_id" readonly="True"/>
+                            <field name="kind" readonly="True"/>
+                            <field name="month" readonly="True"/>
+                            <field name="allocation" readonly="True"/>
+                            <field name="company_id" readonly="True" groups="base.group_multi_company"/>
+                            <field name="currency_id" invisible="True"/>
+                        </group>
+                        <group string="Đối tượng">
+                            <field name="partner_id" readonly="True" invisible="not partner_id"/>
+                            <field name="source_id" readonly="True" invisible="not source_id"/>
+                            <field name="team_id" readonly="True" invisible="not team_id"/>
+                            <field name="user_id" readonly="True" invisible="not user_id"/>
+                            <field name="channel_id" readonly="True" invisible="not channel_id"/>
+                            <field name="category_id" readonly="True" invisible="not category_id"/>
+                            <field name="product_category_id" readonly="True" invisible="not product_category_id"/>
+                        </group>
+                    </group>
+
+                    <group string="Chỉ tiêu Hiệu quả nguồn lead" invisible="kind != 'lead_source'">
+                        <group>
+                            <field name="lead_count" readonly="True"/>
+                            <field name="won_count" readonly="True"/>
+                            <field name="lost_count" readonly="True"/>
+                            <field name="win_rate" widget="percentage" readonly="True"/>
+                        </group>
+                        <group>
+                            <field name="order_count" readonly="True"/>
+                            <field name="revenue" readonly="True"/>
+                        </group>
+                    </group>
+
+                    <group string="Chỉ tiêu Giá trị khách hàng &amp; Chi phí" invisible="kind != 'customer_value'">
+                        <group>
+                            <field name="order_count" readonly="True"/>
+                            <field name="revenue" readonly="True"/>
+                            <field name="cogs" readonly="True"/>
+                        </group>
+                        <group>
+                            <field name="service_cost" readonly="True"/>
+                            <field name="unallocated_cost" readonly="True"/>
+                            <field name="contribution" readonly="True"/>
+                        </group>
+                    </group>
+
+                    <group string="Chỉ tiêu Chất lượng xử lý khiếu nại" invisible="kind != 'service_quality'">
+                        <group>
+                            <field name="ticket_count" readonly="True"/>
+                            <field name="closed_count" readonly="True"/>
+                            <field name="sla_known_count" readonly="True"/>
+                            <field name="sla_unknown_count" readonly="True"/>
+                            <field name="response_on_time_count" readonly="True"/>
+                            <field name="response_overdue_count" readonly="True"/>
+                            <field name="response_on_time_rate" widget="percentage" readonly="True"/>
+                            <field name="average_response_hours" readonly="True"/>
+                        </group>
+                        <group>
+                            <field name="resolution_on_time_count" readonly="True"/>
+                            <field name="resolution_overdue_count" readonly="True"/>
+                            <field name="resolution_on_time_rate" widget="percentage" readonly="True"/>
+                            <field name="average_resolution_hours" readonly="True"/>
+                            <field name="satisfaction_count" readonly="True"/>
+                            <field name="satisfied_count" readonly="True"/>
+                            <field name="satisfaction_average" readonly="True"/>
+                            <field name="recovery_cost" readonly="True"/>
+                        </group>
+                    </group>
+
+                    <group string="Chỉ tiêu Cơ hội &amp; Kết quả mua lại" invisible="kind != 'repurchase'">
+                        <group>
+                            <field name="recommendation_count" readonly="True"/>
+                            <field name="due_count" readonly="True"/>
+                            <field name="blocked_count" readonly="True"/>
+                            <field name="insufficient_count" readonly="True"/>
+                        </group>
+                        <group>
+                            <field name="contacted_count" readonly="True"/>
+                            <field name="converted_count" readonly="True"/>
+                            <field name="conversion_rate" widget="percentage" readonly="True"/>
+                            <field name="revenue" readonly="True"/>
+                            <field name="service_cost" readonly="True"/>
+                            <field name="cost_per_returned_customer" readonly="True"/>
+                        </group>
+                    </group>
+
+                    <group string="Ghi chú phân bổ &amp; Diễn giải" invisible="not explanation">
+                        <field name="explanation" nolabel="1" colspan="2" readonly="True"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 1. Lead Source Screen -->
+    <record id="decision_line_lead_source_list" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.lead.source.list</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <list string="Hiệu quả nguồn lead" create="false" edit="false" delete="false">
+                <field name="month"/>
+                <field name="source_id"/>
+                <field name="team_id"/>
+                <field name="user_id"/>
+                <field name="allocation" widget="badge"/>
+                <field name="lead_count" sum="Tổng lead"/>
+                <field name="won_count" sum="Tổng Đạt"/>
+                <field name="lost_count" sum="Tổng Mất"/>
+                <field name="win_rate" widget="percentage"/>
+                <field name="order_count" sum="Tổng đơn"/>
+                <field name="revenue" sum="Tổng doanh thu"/>
+                <field name="currency_id" column_invisible="True"/>
+                <button name="action_leads" type="object" icon="fa-bullseye" title="Xem Lead/Cơ hội cấu thành"/>
+                <button name="action_orders" type="object" icon="fa-shopping-cart" title="Xem Đơn cấu thành"/>
+            </list>
+        </field>
+    </record>
+    <record id="decision_line_lead_source_pivot" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.lead.source.pivot</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Hiệu quả nguồn lead">
+                <field name="source_id" type="row"/>
+                <field name="month" interval="month" type="col"/>
+                <field name="lead_count" type="measure"/>
+                <field name="won_count" type="measure"/>
+                <field name="lost_count" type="measure"/>
+                <field name="order_count" type="measure"/>
+                <field name="revenue" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="decision_line_lead_source_graph" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.lead.source.graph</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <graph string="Hiệu quả nguồn lead" type="bar">
+                <field name="source_id"/>
+                <field name="lead_count" type="measure"/>
+                <field name="won_count" type="measure"/>
+            </graph>
+        </field>
+    </record>
+    <record id="decision_line_lead_source_action" model="ir.actions.act_window">
+        <field name="name">Hiệu quả nguồn lead</field>
+        <field name="res_model">vinamilk.decision.line</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="domain">[('kind', '=', 'lead_source')]</field>
+        <field name="search_view_id" ref="decision_line_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('decision_line_lead_source_list')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('decision_line_lead_source_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('decision_line_lead_source_graph')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('decision_line_form')})]"/>
+    </record>
+
+    <!-- 2. Customer Value Screen -->
+    <record id="decision_line_customer_value_list" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.customer.value.list</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <list string="Giá trị khách hàng và chi phí" create="false" edit="false" delete="false"
+                  decoration-danger="contribution &lt; 0">
+                <field name="month"/>
+                <field name="partner_id"/>
+                <field name="team_id"/>
+                <field name="user_id"/>
+                <field name="allocation" widget="badge"/>
+                <field name="order_count" sum="Tổng đơn"/>
+                <field name="revenue" sum="Tổng doanh thu"/>
+                <field name="cogs" sum="Tổng giá vốn"/>
+                <field name="service_cost" sum="Tổng phục vụ"/>
+                <field name="unallocated_cost" sum="Chưa phân bổ" optional="show"/>
+                <field name="contribution" sum="Tổng đóng góp"/>
+                <field name="currency_id" column_invisible="True"/>
+                <button name="action_orders" type="object" icon="fa-shopping-cart" title="Xem Đơn cấu thành"/>
+                <button name="action_costs" type="object" icon="fa-clock-o" title="Xem Chi phí cấu thành"/>
+            </list>
+        </field>
+    </record>
+    <record id="decision_line_customer_value_pivot" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.customer.value.pivot</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Giá trị khách hàng và chi phí">
+                <field name="team_id" type="row"/>
+                <field name="month" interval="month" type="col"/>
+                <field name="order_count" type="measure"/>
+                <field name="revenue" type="measure"/>
+                <field name="cogs" type="measure"/>
+                <field name="service_cost" type="measure"/>
+                <field name="unallocated_cost" type="measure"/>
+                <field name="contribution" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="decision_line_customer_value_graph" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.customer.value.graph</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <graph string="Đóng góp ròng theo tháng và nhóm Sales" type="bar">
+                <field name="month" interval="month"/>
+                <field name="team_id"/>
+                <field name="contribution" type="measure"/>
+            </graph>
+        </field>
+    </record>
+    <record id="decision_line_customer_value_action" model="ir.actions.act_window">
+        <field name="name">Giá trị khách hàng và chi phí</field>
+        <field name="res_model">vinamilk.decision.line</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="domain">[('kind', '=', 'customer_value')]</field>
+        <field name="search_view_id" ref="decision_line_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('decision_line_customer_value_list')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('decision_line_customer_value_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('decision_line_customer_value_graph')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('decision_line_form')})]"/>
+    </record>
+
+    <!-- 3. Service Quality Screen -->
+    <record id="decision_line_service_quality_list" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.service.quality.list</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <list string="Chất lượng xử lý khiếu nại" create="false" edit="false" delete="false">
+                <field name="month"/>
+                <field name="category_id"/>
+                <field name="channel_id"/>
+                <field name="user_id"/>
+                <field name="ticket_count" sum="Tổng ticket"/>
+                <field name="closed_count" sum="Đã đóng"/>
+                <field name="sla_known_count" sum="Có SLA" optional="show"/>
+                <field name="sla_unknown_count" sum="Lịch sử chưa đo SLA" optional="show"/>
+                <field name="response_on_time_rate" widget="percentage" optional="show"/>
+                <field name="resolution_on_time_rate" widget="percentage" optional="show"/>
+                <field name="satisfaction_average" optional="show"/>
+                <field name="recovery_cost" sum="Tổng bù đắp"/>
+                <field name="currency_id" column_invisible="True"/>
+                <button name="action_tickets" type="object" icon="fa-life-ring" title="Xem Ticket cấu thành"/>
+                <button name="action_cases" type="object" icon="fa-shield" title="Xem Hồ sơ SLA"/>
+            </list>
+        </field>
+    </record>
+    <record id="decision_line_service_quality_pivot" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.service.quality.pivot</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Chất lượng xử lý khiếu nại">
+                <field name="category_id" type="row"/>
+                <field name="channel_id" type="col"/>
+                <field name="ticket_count" type="measure"/>
+                <field name="closed_count" type="measure"/>
+                <field name="sla_known_count" type="measure"/>
+                <field name="response_on_time_count" type="measure"/>
+                <field name="resolution_on_time_count" type="measure"/>
+                <field name="recovery_cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="decision_line_service_quality_graph" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.service.quality.graph</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <graph string="Khiếu nại theo loại và kênh tiếp nhận" type="bar">
+                <field name="category_id"/>
+                <field name="channel_id"/>
+                <field name="ticket_count" type="measure"/>
+            </graph>
+        </field>
+    </record>
+    <record id="decision_line_service_quality_action" model="ir.actions.act_window">
+        <field name="name">Chất lượng xử lý khiếu nại</field>
+        <field name="res_model">vinamilk.decision.line</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="domain">[('kind', '=', 'service_quality')]</field>
+        <field name="search_view_id" ref="decision_line_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('decision_line_service_quality_list')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('decision_line_service_quality_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('decision_line_service_quality_graph')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('decision_line_form')})]"/>
+    </record>
+
+    <!-- 4. Repurchase Screen -->
+    <record id="decision_line_repurchase_list" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.repurchase.list</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <list string="Cơ hội và kết quả mua lại" create="false" edit="false" delete="false">
+                <field name="month"/>
+                <field name="partner_id"/>
+                <field name="product_category_id"/>
+                <field name="user_id"/>
+                <field name="recommendation_count" sum="Tổng hồ sơ"/>
+                <field name="due_count" sum="Đến kỳ"/>
+                <field name="blocked_count" sum="Bị chặn"/>
+                <field name="insufficient_count" sum="Thiếu lịch sử"/>
+                <field name="contacted_count" sum="Đã liên hệ"/>
+                <field name="converted_count" sum="Đã mua lại"/>
+                <field name="conversion_rate" widget="percentage"/>
+                <field name="revenue" sum="Doanh thu mua lại"/>
+                <field name="service_cost" sum="Chi phí gắn đơn"/>
+                <field name="currency_id" column_invisible="True"/>
+                <button name="action_cares" type="object" icon="fa-refresh" title="Xem Đề xuất chăm sóc"/>
+                <button name="action_orders" type="object" icon="fa-shopping-cart" title="Xem Đơn mua lại"/>
+            </list>
+        </field>
+    </record>
+    <record id="decision_line_repurchase_pivot" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.repurchase.pivot</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Cơ hội và kết quả mua lại">
+                <field name="product_category_id" type="row"/>
+                <field name="month" interval="month" type="col"/>
+                <field name="recommendation_count" type="measure"/>
+                <field name="due_count" type="measure"/>
+                <field name="blocked_count" type="measure"/>
+                <field name="contacted_count" type="measure"/>
+                <field name="converted_count" type="measure"/>
+                <field name="revenue" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="decision_line_repurchase_graph" model="ir.ui.view">
+        <field name="name">vinamilk.decision.line.repurchase.graph</field>
+        <field name="model">vinamilk.decision.line</field>
+        <field name="arch" type="xml">
+            <graph string="Cơ hội mua lại theo nhóm sản phẩm" type="bar">
+                <field name="product_category_id"/>
+                <field name="due_count" type="measure"/>
+                <field name="converted_count" type="measure"/>
+            </graph>
+        </field>
+    </record>
+    <record id="decision_line_repurchase_action" model="ir.actions.act_window">
+        <field name="name">Cơ hội và kết quả mua lại</field>
+        <field name="res_model">vinamilk.decision.line</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="domain">[('kind', '=', 'repurchase')]</field>
+        <field name="search_view_id" ref="decision_line_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('decision_line_repurchase_list')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('decision_line_repurchase_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('decision_line_repurchase_graph')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('decision_line_form')})]"/>
+    </record>
+
+    <!-- Decision Report Header Views -->
+    <record id="decision_report_list" model="ir.ui.view">
+        <field name="name">vinamilk.decision.report.list</field>
+        <field name="model">vinamilk.decision.report</field>
+        <field name="arch" type="xml">
+            <list string="Kỳ báo cáo quản trị CRM Vinamilk">
+                <field name="name"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="team_id" optional="show"/>
+                <field name="total_leads"/>
+                <field name="total_revenue"/>
+                <field name="total_contribution"/>
+                <field name="total_tickets"/>
+                <field name="state" widget="badge"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="decision_report_form" model="ir.ui.view">
+        <field name="name">vinamilk.decision.report.form</field>
+        <field name="model">vinamilk.decision.report</field>
+        <field name="arch" type="xml">
+            <form string="Kỳ báo cáo quản trị CRM Vinamilk">
+                <header>
+                    <button name="action_compute" string="Tính báo cáo quản trị" type="object" class="oe_highlight"
+                            invisible="state != 'draft'"/>
+                    <button name="action_draft" string="Đưa về nháp để đổi bộ lọc" type="object"
+                            invisible="state != 'done'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box" invisible="state != 'done'">
+                        <button name="action_lead_source" type="object" class="oe_stat_button" icon="fa-bullseye">
+                            <field name="total_leads" string="Nguồn Lead" widget="statinfo"/>
+                        </button>
+                        <button name="action_customer_value" type="object" class="oe_stat_button" icon="fa-line-chart">
+                            <span class="o_stat_text">Giá trị KH &amp; Chi phí</span>
+                        </button>
+                        <button name="action_service_quality" type="object" class="oe_stat_button" icon="fa-life-ring">
+                            <field name="total_tickets" string="Chất lượng dịch vụ" widget="statinfo"/>
+                        </button>
+                        <button name="action_repurchase" type="object" class="oe_stat_button" icon="fa-refresh">
+                            <field name="total_returned_customers" string="Mua lại" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <div class="oe_title"><h1><field name="name" readonly="state != 'draft'"/></h1></div>
+                    <group>
+                        <group string="Kỳ báo cáo">
+                            <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"/>
+                            <field name="currency_id" invisible="True"/>
+                            <field name="date_from" readonly="state != 'draft'"/>
+                            <field name="date_to" readonly="state != 'draft'"/>
+                            <field name="calculated_at" readonly="True" invisible="state != 'done'"/>
+                        </group>
+                        <group string="Bộ lọc tùy chọn (để trống = toàn công ty)">
+                            <field name="team_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="user_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="source_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="channel_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                    <group string="Tổng hợp nhanh trong phạm vi" invisible="state != 'done'">
+                        <group>
+                            <field name="total_revenue" readonly="True"/>
+                            <field name="total_cogs" readonly="True"/>
+                            <field name="total_service_cost" readonly="True"/>
+                        </group>
+                        <group>
+                            <field name="total_unallocated_cost" readonly="True"/>
+                            <field name="total_contribution" readonly="True"/>
+                            <field name="total_leads" readonly="True"/>
+                            <field name="total_tickets" readonly="True"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Phạm vi và phương pháp đối soát">
+                            <field name="source_notes" readonly="True"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="decision_report_action" model="ir.actions.act_window">
+        <field name="name">Kỳ báo cáo quản trị CRM</field>
+        <field name="res_model">vinamilk.decision.report</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p>Tổng hợp 4 màn hình quyết định quản trị từ nguồn dữ liệu CRM, Sales, Helpdesk, Chi phí ABC và Chăm sóc mua lại.</p>
+        </field>
+    </record>
+
+    <!-- Root App Menu for Module Reporting (A4.9.2) -->
+    <menuitem id="decision_report_root_menu" name="Báo cáo quản trị CRM" sequence="46"
+              groups="vinamilk_crm_helpdesk.group_value_manager"/>
+    <menuitem id="decision_report_period_menu" name="Kỳ báo cáo quản trị"
+              parent="decision_report_root_menu" action="decision_report_action" sequence="10"/>
+    <menuitem id="decision_report_lead_menu" name="Hiệu quả nguồn lead"
+              parent="decision_report_root_menu" action="decision_line_lead_source_action" sequence="20"/>
+    <menuitem id="decision_report_value_menu" name="Giá trị khách hàng &amp; Chi phí"
+              parent="decision_report_root_menu" action="decision_line_customer_value_action" sequence="30"/>
+    <menuitem id="decision_report_service_menu" name="Chất lượng xử lý khiếu nại"
+              parent="decision_report_root_menu" action="decision_line_service_quality_action" sequence="40"/>
+    <menuitem id="decision_report_repurchase_menu" name="Cơ hội &amp; Kết quả mua lại"
+              parent="decision_report_root_menu" action="decision_line_repurchase_action" sequence="50"/>
+</odoo>

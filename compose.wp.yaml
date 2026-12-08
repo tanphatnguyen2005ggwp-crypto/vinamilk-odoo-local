@@ -1,0 +1,58 @@
+name: vinamilk-wp-a48
+
+services:
+  wp_db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wp_user
+      MARIADB_PASSWORD: wp_vinamilk_a48_local
+      MARIADB_ROOT_PASSWORD: root_vinamilk_a48_local
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - wp_db_data:/var/lib/mysql
+
+  wordpress:
+    image: wordpress:6.9-php8.4-apache
+    restart: unless-stopped
+    depends_on:
+      wp_db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18080:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      WORDPRESS_DB_HOST: wp_db:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wp_user
+      WORDPRESS_DB_PASSWORD: wp_vinamilk_a48_local
+    volumes:
+      - wp_html_data:/var/www/html
+
+  wp_odoo_bridge:
+    image: python:3.12-slim
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18081:18081"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - ./output/api-local.env
+    environment:
+      BRIDGE_PORT: "18081"
+      ODOO_BRIDGE_URL: "http://host.docker.internal:18070"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./wp_bridge:/app:ro
+      - ./logs:/logs
+    command: ["python3", "/app/wp_odoo_bridge.py"]
+
+volumes:
+  wp_db_data:
+  wp_html_data:

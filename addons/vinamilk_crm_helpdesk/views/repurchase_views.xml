@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Care Preference Views -->
+    <record id="care_preference_list" model="ir.ui.view">
+        <field name="name">vinamilk.care.preference.list</field>
+        <field name="model">vinamilk.care.preference</field>
+        <field name="arch" type="xml">
+            <list string="Lựa chọn và giới hạn chăm sóc khách hàng">
+                <field name="partner_id"/>
+                <field name="owner_id"/>
+                <field name="consent" widget="badge"/>
+                <field name="contact_interval_days"/>
+                <field name="cycle_override_days" optional="show"/>
+                <field name="last_contact_at" optional="show"/>
+                <field name="pending_recommendation_id" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="care_preference_form" model="ir.ui.view">
+        <field name="name">vinamilk.care.preference.form</field>
+        <field name="model">vinamilk.care.preference</field>
+        <field name="arch" type="xml">
+            <form string="Lựa chọn và giới hạn chăm sóc khách hàng">
+                <sheet>
+                    <div class="oe_title"><h1><field name="partner_id"/></h1></div>
+                    <group>
+                        <group string="Đồng ý nhận chăm sóc &amp; Tần suất">
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="owner_id"/>
+                            <field name="consent"/>
+                            <field name="contact_interval_days"/>
+                            <field name="consent_note" placeholder="Bắt buộc khi khách Đồng ý hoặc Từ chối (VD: Xác nhận qua cuộc gọi CSKH ngày...)"/>
+                        </group>
+                        <group string="Điều chỉnh chu kỳ &amp; Trạng thái liên hệ">
+                            <field name="cycle_override_days"/>
+                            <field name="cycle_note" placeholder="Bắt buộc khi nhập chu kỳ điều chỉnh khác 0..."/>
+                            <field name="pending_recommendation_id" readonly="True"/>
+                            <field name="last_contact_at" readonly="True"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="care_preference_action" model="ir.actions.act_window">
+        <field name="name">Lựa chọn nhận chăm sóc</field>
+        <field name="res_model">vinamilk.care.preference</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Care Recommendation Views (id="care_recommendation_action" required by CareAnalysis.action_results) -->
+    <record id="care_recommendation_list" model="ir.ui.view">
+        <field name="name">vinamilk.care.recommendation.list</field>
+        <field name="model">vinamilk.care.recommendation</field>
+        <field name="arch" type="xml">
+            <list string="Đề xuất chăm sóc theo chu kỳ mua" create="false"
+                  decoration-success="state == 'converted'" decoration-info="state == 'proposed'"
+                  decoration-warning="state == 'blocked'">
+                <field name="partner_id"/>
+                <field name="category_id"/>
+                <field name="owner_id"/>
+                <field name="purchase_count"/>
+                <field name="cycle_days"/>
+                <field name="cycle_basis" optional="hide"/>
+                <field name="last_purchase_date"/>
+                <field name="expected_date"/>
+                <field name="days_overdue"/>
+                <field name="eligible"/>
+                <field name="state" widget="badge"/>
+                <field name="contacted_at" optional="show"/>
+                <field name="conversion_order_id" optional="show"/>
+                <field name="conversion_amount" optional="show" sum="Tổng doanh thu mua lại"
+                       groups="vinamilk_crm_helpdesk.group_value_manager"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="analysis_id" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="care_recommendation_form" model="ir.ui.view">
+        <field name="name">vinamilk.care.recommendation.form</field>
+        <field name="model">vinamilk.care.recommendation</field>
+        <field name="arch" type="xml">
+            <form string="Đề xuất chăm sóc theo chu kỳ mua" create="false">
+                <header>
+                    <button name="action_recheck" string="Kiểm tra lại điều kiện" type="object"
+                            invisible="contacted_at or conversion_order_id"/>
+                    <button name="action_schedule" string="Giao lịch nhắc mua lại" type="object" class="oe_highlight"
+                            invisible="not eligible or activity_id or contacted_at"/>
+                    <button name="action_contact_done" string="Xác nhận đã liên hệ" type="object" class="oe_highlight"
+                            invisible="not activity_id or contacted_at"/>
+                    <button name="action_link_conversion" string="Chốt đơn mua lại" type="object" class="oe_highlight"
+                            groups="vinamilk_crm_helpdesk.group_value_manager"
+                            invisible="not contacted_at or conversion_order_id"/>
+                    <field name="state" widget="statusbar" statusbar_visible="proposed,contacted,converted"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_orders" type="object" class="oe_stat_button" icon="fa-shopping-cart">
+                            <span class="o_stat_text">Đơn căn cứ</span>
+                        </button>
+                        <button name="action_preference" type="object" class="oe_stat_button" icon="fa-sliders">
+                            <span class="o_stat_text">Lựa chọn chăm sóc</span>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="partner_id" readonly="True"/></h1>
+                    </div>
+                    <group>
+                        <group string="Chu kỳ tiêu dùng quan sát">
+                            <field name="company_id" invisible="True"/>
+                            <field name="currency_id" invisible="True"/>
+                            <field name="analysis_id" readonly="True"/>
+                            <field name="category_id" readonly="True"/>
+                            <field name="owner_id" readonly="True"/>
+                            <field name="purchase_count" readonly="True"/>
+                            <field name="cycle_days" readonly="True"/>
+                            <field name="cycle_basis" readonly="True"/>
+                        </group>
+                        <group string="Dự kiến mua lại &amp; Điều kiện chăm sóc">
+                            <field name="last_purchase_date" readonly="True"/>
+                            <field name="expected_date" readonly="True"/>
+                            <field name="days_overdue" readonly="True"/>
+                            <field name="eligible" readonly="True"/>
+                            <field name="activity_id" readonly="True" invisible="not activity_id"/>
+                            <field name="contacted_at" readonly="True" invisible="not contacted_at"/>
+                            <field name="completed_at" readonly="True" invisible="not completed_at"/>
+                        </group>
+                    </group>
+                    <group string="Căn cứ kiểm tra đồng ý chăm sóc, chất lượng dịch vụ &amp; tần suất">
+                        <field name="block_reason" nolabel="1" colspan="2" readonly="True"/>
+                    </group>
+                    <group string="Ghi nhận liên hệ &amp; Đối chiếu đơn mua lại">
+                        <group>
+                            <field name="outcome_note" readonly="state == 'converted'"
+                                   placeholder="Nhập nội dung trao đổi và phản hồi của khách trước khi bấm Xác nhận đã liên hệ..."/>
+                        </group>
+                        <group groups="vinamilk_crm_helpdesk.group_value_manager">
+                            <field name="conversion_candidate_id"
+                                   domain="[('partner_id', '=', partner_id), ('company_id', '=', company_id), ('state', 'in', ['sale', 'done'])]"
+                                   readonly="state == 'converted'" options="{'no_create': True}"/>
+                            <field name="conversion_order_id" readonly="True"/>
+                            <field name="conversion_amount" readonly="True"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="care_recommendation_search" model="ir.ui.view">
+        <field name="name">vinamilk.care.recommendation.search</field>
+        <field name="model">vinamilk.care.recommendation</field>
+        <field name="arch" type="xml">
+            <search string="Đề xuất chăm sóc mua lại">
+                <field name="partner_id"/>
+                <field name="category_id"/>
+                <field name="owner_id"/>
+                <field name="analysis_id"/>
+                <filter name="proposed" string="Đến kỳ &amp; đủ điều kiện" domain="[('state', '=', 'proposed')]"/>
+                <filter name="blocked" string="Đang bị chặn (consent/dịch vụ/tần suất)" domain="[('state', '=', 'blocked')]"/>
+                <filter name="contacted" string="Đã liên hệ" domain="[('state', '=', 'contacted')]"/>
+                <filter name="converted" string="Có đơn mua lại" domain="[('state', '=', 'converted')]"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_state" string="Trạng thái" context="{'group_by': 'state'}"/>
+                    <filter name="group_category" string="Nhóm sản phẩm" context="{'group_by': 'category_id'}"/>
+                    <filter name="group_owner" string="Người phụ trách" context="{'group_by': 'owner_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="care_recommendation_pivot" model="ir.ui.view">
+        <field name="name">vinamilk.care.recommendation.pivot</field>
+        <field name="model">vinamilk.care.recommendation</field>
+        <field name="arch" type="xml">
+            <pivot string="Phân tích cơ hội mua lại">
+                <field name="category_id" type="row"/>
+                <field name="state" type="col"/>
+                <field name="purchase_count" type="measure"/>
+                <field name="days_overdue" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="care_recommendation_graph" model="ir.ui.view">
+        <field name="name">vinamilk.care.recommendation.graph</field>
+        <field name="model">vinamilk.care.recommendation</field>
+        <field name="arch" type="xml">
+            <graph string="Đề xuất mua lại theo trạng thái" type="bar">
+                <field name="category_id"/>
+                <field name="state"/>
+            </graph>
+        </field>
+    </record>
+    <record id="care_recommendation_action" model="ir.actions.act_window">
+        <field name="name">Đề xuất chăm sóc theo chu kỳ mua</field>
+        <field name="res_model">vinamilk.care.recommendation</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="search_view_id" ref="care_recommendation_search"/>
+    </record>
+
+    <!-- Care Analysis Views -->
+    <record id="care_analysis_list" model="ir.ui.view">
+        <field name="name">vinamilk.care.analysis.list</field>
+        <field name="model">vinamilk.care.analysis</field>
+        <field name="arch" type="xml">
+            <list string="Kỳ phân tích chu kỳ và cơ hội mua lại">
+                <field name="name"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="min_orders"/>
+                <field name="conversion_window_days"/>
+                <field name="calculated_at" optional="show"/>
+                <field name="state" widget="badge"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="care_analysis_form" model="ir.ui.view">
+        <field name="name">vinamilk.care.analysis.form</field>
+        <field name="model">vinamilk.care.analysis</field>
+        <field name="arch" type="xml">
+            <form string="Kỳ phân tích chu kỳ và cơ hội mua lại">
+                <header>
+                    <button name="action_compute" string="Tính phân tích chu kỳ" type="object" class="oe_highlight"
+                            groups="vinamilk_crm_helpdesk.group_value_manager" invisible="state != 'draft'"/>
+                    <button name="action_results" string="Xem đề xuất chăm sóc" type="object"
+                            invisible="state != 'done'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" readonly="state != 'draft'"/></h1></div>
+                    <group>
+                        <group string="Phạm vi lịch sử đơn hàng">
+                            <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"/>
+                            <field name="date_from" readonly="state != 'draft'"/>
+                            <field name="date_to" readonly="state != 'draft'"/>
+                        </group>
+                        <group string="Tham số nhận diện chu kỳ">
+                            <field name="min_orders" readonly="state != 'draft'"/>
+                            <field name="conversion_window_days" readonly="state != 'draft'"/>
+                            <field name="calculated_at" readonly="True" invisible="state != 'done'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Đề xuất theo khách &amp; nhóm sản phẩm" invisible="state != 'done'">
+                            <field name="line_ids" readonly="True">
+                                <list create="false" edit="false" delete="false"
+                                      decoration-success="state == 'converted'" decoration-info="state == 'proposed'"
+                                      decoration-warning="state == 'blocked'">
+                                    <field name="partner_id"/>
+                                    <field name="category_id"/>
+                                    <field name="owner_id"/>
+                                    <field name="purchase_count"/>
+                                    <field name="cycle_days"/>
+                                    <field name="last_purchase_date"/>
+                                    <field name="expected_date"/>
+                                    <field name="days_overdue"/>
+                                    <field name="state" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Nguồn và phương pháp">
+                            <field name="method_note" readonly="True"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="care_analysis_action" model="ir.actions.act_window">
+        <field name="name">Kỳ phân tích chu kỳ mua lại</field>
+        <field name="res_model">vinamilk.care.analysis</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Menus under Giá trị khách hàng -->
+    <menuitem id="repurchase_care_menu" name="Chăm sóc mua lại"
+              parent="value_root_menu" sequence="40" groups="vinamilk_crm_helpdesk.group_value_user"/>
+    <menuitem id="care_analysis_menu" name="Kỳ phân tích chu kỳ"
+              parent="repurchase_care_menu" action="care_analysis_action" sequence="10"
+              groups="vinamilk_crm_helpdesk.group_value_manager"/>
+    <menuitem id="care_recommendation_menu" name="Đề xuất chăm sóc mua lại"
+              parent="repurchase_care_menu" action="care_recommendation_action" sequence="20"
+              groups="vinamilk_crm_helpdesk.group_value_user"/>
+    <menuitem id="care_preference_menu" name="Lựa chọn nhận chăm sóc"
+              parent="repurchase_care_menu" action="care_preference_action" sequence="30"
+              groups="vinamilk_crm_helpdesk.group_value_user"/>
+</odoo>

@@ -5,8 +5,8 @@ services:
       - ./config:/opt/vinamilk/config:ro
       - ./scripts:/opt/vinamilk/scripts:ro
       - type: bind
-        source: ./addons/vinamilk_crm_helpdesk
-        target: /opt/vinamilk/addons/vinamilk_crm_helpdesk
+        source: ./addons
+        target: /opt/vinamilk/addons
         read_only: true
         bind:
           create_host_path: false
