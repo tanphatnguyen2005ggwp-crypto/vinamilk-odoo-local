@@ -41,6 +41,11 @@ x-helpdesk-sale: &helpdesk-sale
   bind:
     create_host_path: false
 
+x-bridge-env: &bridge-env
+  ODOO_API_DB: "${ODOO_DB_NAME:-vinamilk_crm}"
+  ODOO_API_LOGIN: "${ODOO_API_LOGIN:-api.crm}"
+  ODOO_API_PASSWORD: "${ODOO_API_PASSWORD:-}"
+
 services:
   db:
     image: postgres:16
@@ -80,9 +85,13 @@ services:
     image: python:3.12-slim
     profiles: ["integrations"]
     restart: unless-stopped
-    env_file:
-      - ./output/api-local.env
     environment:
+      <<: *bridge-env
+      ODOO_TELEGRAM_LOGIN: "${ODOO_TELEGRAM_LOGIN:-api.telegram}"
+      ODOO_TELEGRAM_PASSWORD: "${ODOO_TELEGRAM_PASSWORD:-}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+      TELEGRAM_WEBHOOK_SECRET: "${TELEGRAM_WEBHOOK_SECRET:-}"
       BRIDGE_PORT: "18091"
       ODOO_BRIDGE_URL: "http://odoo:8069"
       TELEGRAM_QUEUE_DB: /data/telegram.sqlite3
@@ -103,9 +112,8 @@ services:
     image: python:3.12-slim
     profiles: ["integrations"]
     restart: unless-stopped
-    env_file:
-      - ./output/api-local.env
     environment:
+      <<: *bridge-env
       BRIDGE_PORT: "18081"
       ODOO_BRIDGE_URL: "http://odoo:8069"
       PYTHONUNBUFFERED: "1"
@@ -123,6 +131,23 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["public"]
+    restart: unless-stopped
+    depends_on:
+      odoo:
+        condition: service_healthy
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:-}"]
+
+  cloudflared_quick:
+    image: cloudflare/cloudflared:latest
+    profiles: ["quick-public"]
+    depends_on:
+      odoo:
+        condition: service_healthy
+    command: ["tunnel", "--no-autoupdate", "--url", "http://odoo:8069"]
 
 volumes:
   pgdata:

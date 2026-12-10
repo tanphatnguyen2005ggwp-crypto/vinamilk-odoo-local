@@ -1,4 +1,5 @@
 """Run Odoo or back up/restore its database and filestore."""
+import configparser
 import os
 import re
 import subprocess
@@ -49,8 +50,13 @@ def config_file(folder, database):
         sys.exit("ODOO_MASTER_PASSWORD và POSTGRES_PASSWORD phải khác nhau.")
     path = Path(folder) / "odoo.conf"
     path.touch(mode=0o600)
-    source = (ROOT / "config" / "odoo.conf").read_text()
-    path.write_text(f"{source.rstrip()}\nadmin_passwd = {master}\ndb_name = {database}\ndbfilter = ^{database}$\n")
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(ROOT / "config" / "odoo.conf", encoding="utf-8")
+    config.set("options", "admin_passwd", master)
+    config.set("options", "db_name", database)
+    config.set("options", "dbfilter", f"^{database}$")
+    with path.open("w", encoding="utf-8") as output:
+        config.write(output)
     return path
 
 
