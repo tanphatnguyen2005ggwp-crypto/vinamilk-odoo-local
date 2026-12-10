@@ -7,8 +7,8 @@ services:
     environment:
       MARIADB_DATABASE: wordpress
       MARIADB_USER: wp_user
-      MARIADB_PASSWORD: wp_vinamilk_a48_local
-      MARIADB_ROOT_PASSWORD: root_vinamilk_a48_local
+      MARIADB_PASSWORD: "${WP_DB_PASSWORD:?Fill WP_DB_PASSWORD in .env}"
+      MARIADB_ROOT_PASSWORD: "${WP_DB_ROOT_PASSWORD:?Fill WP_DB_ROOT_PASSWORD in .env}"
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
@@ -31,11 +31,14 @@ services:
       WORDPRESS_DB_HOST: wp_db:3306
       WORDPRESS_DB_NAME: wordpress
       WORDPRESS_DB_USER: wp_user
-      WORDPRESS_DB_PASSWORD: wp_vinamilk_a48_local
+      WORDPRESS_DB_PASSWORD: "${WP_DB_PASSWORD:?Fill WP_DB_PASSWORD in .env}"
     volumes:
       - wp_html_data:/var/www/html
 
   wp_odoo_bridge:
+    # Legacy bridge only. The maintained bridge now lives beside Odoo in compose.yaml.
+    # Never start both bridge instances on port 18081.
+    profiles: ["legacy-bridge"]
     image: python:3.12-slim
     restart: unless-stopped
     ports:

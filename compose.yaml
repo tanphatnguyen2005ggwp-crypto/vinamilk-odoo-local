@@ -60,6 +60,12 @@ services:
     <<: *odoo
     environment: *odoo-env
     command: ["web"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8069/web/health', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
     ports:
       - "127.0.0.1:${ODOO_PORT:-18070}:8069"
     volumes:
@@ -70,34 +76,60 @@ services:
       - *helpdesk
       - *helpdesk-sale
 
-  bootstrap:
-    <<: *odoo
-    profiles: ["setup"]
-    command: ["bootstrap"]
+  telegram_bridge:
+    image: python:3.12-slim
+    profiles: ["integrations"]
+    restart: unless-stopped
+    env_file:
+      - ./output/api-local.env
     environment:
-      <<: *odoo-env
-      TEAM_ADMIN_PASSWORD: "${TEAM_ADMIN_PASSWORD:-}"
-      STAFF_PASSWORD: "${STAFF_PASSWORD:-}"
+      BRIDGE_PORT: "18091"
+      ODOO_BRIDGE_URL: "http://odoo:8069"
+      TELEGRAM_QUEUE_DB: /data/telegram.sqlite3
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:${TELEGRAM_BRIDGE_PORT:-18091}:18091"
     volumes:
-      - filestore:/var/lib/odoo
-      - ./config:/opt/vinamilk/config:ro
-      - ./scripts:/opt/vinamilk/scripts:ro
-      - *addon
-      - *helpdesk
-      - *helpdesk-sale
-      - type: bind
-        source: "${EXCEL_PATH:-../Du_lieu_CRM_Vinamilk_6_thang.xlsx}"
-        target: /input/source.xlsx
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: "${IMAGES_PATH:-../Images}"
-        target: /input/images
-        read_only: true
-        bind:
-          create_host_path: false
+      - ./telegram_bridge:/app:ro
+      - telegram_queue:/data
+    command: ["python3", "/app/app.py"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18091/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  wp_odoo_bridge:
+    image: python:3.12-slim
+    profiles: ["integrations"]
+    restart: unless-stopped
+    env_file:
+      - ./output/api-local.env
+    environment:
+      BRIDGE_PORT: "18081"
+      ODOO_BRIDGE_URL: "http://odoo:8069"
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:${WP_BRIDGE_PORT:-18081}:18081"
+    volumes:
+      - ./wp_bridge:/app:ro
+      - ./logs:/logs
+    networks:
+      - default
+      - wp_frontend
+    command: ["python3", "/app/wp_odoo_bridge.py"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18081/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   pgdata:
   filestore:
+  telegram_queue:
+
+networks:
+  wp_frontend:
+    external: true
+    name: "${WP_NETWORK_NAME:-vinamilk-wp-a48_default}"

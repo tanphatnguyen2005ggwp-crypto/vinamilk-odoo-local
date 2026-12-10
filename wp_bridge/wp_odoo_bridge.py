@@ -2,9 +2,12 @@
 """Lightweight WordPress & WooCommerce -> Odoo 18 JSON-RPC Bridge (A4.8)."""
 
 import datetime
+import html
 import json
+import math
 import os
-import traceback
+import re
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -15,13 +18,31 @@ BRIDGE_PORT = int(os.environ.get("BRIDGE_PORT", "18081"))
 ODOO_BASE_URL = (
     os.environ.get("ODOO_BRIDGE_URL")
     or os.environ.get("ODOO_API_URL")
-    or "http://host.docker.internal:18070"
+    or "http://odoo:8069"
 ).rstrip("/")
 ODOO_JSONRPC_URL = f"{ODOO_BASE_URL}/jsonrpc"
 ODOO_DB = os.environ.get("ODOO_API_DB", "vinamilk_crm")
 ODOO_LOGIN = os.environ.get("ODOO_API_LOGIN", "api.crm")
 ODOO_PASSWORD = os.environ.get("ODOO_API_PASSWORD", "")
 LOG_FILE = os.environ.get("BRIDGE_LOG_FILE", "/logs/a48_bridge.log")
+SYNC_LOCK = threading.RLock()
+
+
+def normalized_email(value):
+    email = str(value or "").strip().lower()
+    if not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", email):
+        raise ValueError("A valid customer email is required")
+    return email
+
+
+def natural_lead_name(need, customer):
+    """Keep customer-facing titles free of old grading/test prefixes."""
+    title = re.sub(r"\[(?:WP-LEAD|TEST-WEBHOOK)\]", "", str(need), flags=re.I)
+    title = re.sub(r"\b(?:A47|A[4578](?:[a-f])?|B[59])(?:[.-][A-Za-z0-9]+)*\b", "", title, flags=re.I)
+    title = re.sub(r"\s*\|\s*Đợt\s+\d+\s*$", "", title, flags=re.I)
+    title = re.sub(r"\s+", " ", title).strip(" |·—-:") or "Đăng ký tư vấn Website"
+    customer = str(customer).strip()
+    return (f"{title} - {customer}" if customer and not title.casefold().endswith(customer.casefold()) else title)[:180]
 
 
 def write_log(event: str, detail: dict) -> None:
@@ -149,6 +170,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
     def _read_body(self) -> str:
         length = int(self.headers.get("Content-Length") or "0")
+        if length < 0 or length > 1048576:
+            raise ValueError("Request body exceeds 1 MB")
         if length <= 0:
             return ""
         return self.rfile.read(length).decode("utf-8", errors="replace")
@@ -173,13 +196,15 @@ class BridgeHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urllib.parse.urlsplit(self.path).path.rstrip("/")
         content_type = self.headers.get("Content-Type", "")
-        raw_text = self._read_body()
-
         try:
+            raw_text = self._read_body()
             if path == "/webhook/wp-lead":
                 self._handle_wp_lead(content_type, raw_text)
             elif path == "/webhook/woo-order":
-                self._handle_woo_order(content_type, raw_text)
+                # One declared bridge replica: serialize lookup/create across
+                # HTTP threads to prevent duplicate partners and order retries.
+                with SYNC_LOCK:
+                    self._handle_woo_order(content_type, raw_text)
             else:
                 self._send_json(404, {"status": "error", "message": f"Unknown endpoint: {path}"})
         except ValueError as exc:
@@ -189,8 +214,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             write_log("odoo_rpc_error", {"path": path, "error": str(exc)})
             self._send_json(502, {"status": "error", "message": str(exc)})
         except Exception as exc:
-            write_log("internal_error", {"path": path, "error": str(exc), "trace": traceback.format_exc()})
-            self._send_json(500, {"status": "error", "message": f"Internal error: {exc}"})
+            write_log("internal_error", {"path": path, "error_type": type(exc).__name__})
+            self._send_json(500, {"status": "error", "message": "Internal bridge error"})
 
     def _handle_wp_lead(self, content_type: str, raw_text: str) -> None:
         fmt, data = parse_flexible_payload(content_type, raw_text)
@@ -228,20 +253,14 @@ class BridgeHandler(BaseHTTPRequestHandler):
             ],
         )
 
-        if not any([full_name, phone, email, need]):
-            raise ValueError("Missing lead fields (expected ho_ten/name, sdt/phone, email, or nhu_cau/message)")
+        if not all([full_name, phone, email, need]):
+            raise ValueError("Name, phone, email and description are required")
+        email = normalized_email(email)
 
-        base_title = first_non_empty(data, ["title"]) or need or f"Tư vấn khách hàng {full_name or phone or email}"
-        if base_title.startswith("[WP-LEAD]"):
-            lead_name = base_title
-        else:
-            lead_name = f"[WP-LEAD] {base_title}"
-        if full_name and full_name.lower() not in lead_name.lower():
-            lead_name = f"{lead_name} - {full_name}"
-        lead_name = lead_name[:180]
+        lead_name = natural_lead_name(need, full_name)
 
         description = (
-            "[WP-LEAD] Tiếp nhận nhu cầu từ WordPress Lead Form\n"
+            "Tiếp nhận nhu cầu tư vấn từ Website WordPress\n"
             f"- Họ tên: {full_name or 'N/A'}\n"
             f"- Số điện thoại: {phone or 'N/A'}\n"
             f"- Email: {email or 'N/A'}\n"
@@ -250,6 +269,15 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
         client = OdooClient(ODOO_JSONRPC_URL, ODOO_DB, ODOO_LOGIN, ODOO_PASSWORD)
         uid = client.authenticate()
+        sources = client.execute_kw(uid, "utm.source", "search_read",
+            [[["name", "=", "Website WordPress"]]], {"fields": ["id"], "limit": 1})
+        source_id = sources[0]["id"] if sources else client.execute_kw(
+            uid, "utm.source", "create", [{"name": "Website WordPress"}])
+        teams = client.execute_kw(uid, "crm.team", "search_read",
+            [[["name", "=", "Team Bán hàng Online"], ["active", "=", True]]],
+            {"fields": ["id"], "limit": 1})
+        if not teams:
+            raise ValueError("Team Bán hàng Online is not configured")
         lead_vals = {
             "name": lead_name,
             "type": "lead",
@@ -257,7 +285,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             "contact_name": full_name or False,
             "phone": phone or False,
             "email_from": email or False,
-            "description": description,
+            "description": "<p>" + html.escape(description).replace("\n", "<br/>") + "</p>",
+            "source_id": source_id,
+            "team_id": teams[0]["id"],
         }
         lead_id = client.execute_kw(uid, "crm.lead", "create", [lead_vals])
 
@@ -268,6 +298,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             "lead_id": lead_id,
             "lead_name": lead_name,
             "uid": uid,
+            "source_id": source_id,
+            "team_id": teams[0]["id"],
         }
         write_log("wp_lead_created", result)
         self._send_json(200, result)
@@ -320,11 +352,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(200, ignored_reply)
             return
 
-        order_ref = str(payload.get("number") or payload.get("id") or "DEMO").strip()
+        order_ref = str(payload.get("number") or payload.get("id") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", order_ref):
+            raise ValueError("A valid WooCommerce order number is required")
         billing = payload.get("billing") if isinstance(payload.get("billing"), dict) else {}
         shipping = payload.get("shipping") if isinstance(payload.get("shipping"), dict) else {}
 
-        email = str(billing.get("email") or payload.get("email") or "").strip()
+        email = normalized_email(billing.get("email") or payload.get("email"))
         phone = str(billing.get("phone") or shipping.get("phone") or payload.get("phone") or "").strip()
         first_name = str(billing.get("first_name") or shipping.get("first_name") or "").strip()
         last_name = str(billing.get("last_name") or shipping.get("last_name") or "").strip()
@@ -345,8 +379,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             uid,
             "sale.order",
             "search_read",
-            [[["origin", "=", f"[WOO-ORDER] WC-{order_ref}"]]],
-            {"fields": ["id", "name", "state", "amount_total", "partner_id"], "limit": 1},
+            [["|", ["client_order_ref", "=", f"WC-{order_ref}"], ["origin", "=", f"[WOO-ORDER] WC-{order_ref}"]]],
+            {"fields": ["id", "name", "state", "amount_total", "partner_id"], "limit": 1, "context": {"active_test": False}},
         )
         if existing_orders:
             ex = existing_orders[0]
@@ -365,7 +399,25 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(200, dup_reply)
             return
 
-        # 2. Find or create res.partner by email / phone
+        # Validate every SKU BEFORE creating a partner, avoiding orphan contacts
+        # when the product mapping or quantities are invalid.
+        prepared_items = []
+        for item in line_items:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid line item")
+            sku = str(item.get("sku") or "").strip()
+            products = client.execute_kw(uid, "product.product", "search_read",
+                [[["default_code", "=", sku]]], {"fields": ["id", "name", "default_code", "list_price"], "limit": 2})
+            if len(products) != 1:
+                raise ValueError("SKU must match exactly one Odoo product: " + sku)
+            quantity = float(item.get("quantity", 1))
+            price = float(item.get("price") if item.get("price") not in [None, ""] else products[0]["list_price"])
+            if not math.isfinite(quantity) or quantity <= 0 or not math.isfinite(price) or price < 0:
+                raise ValueError("Invalid product quantity or price")
+            prepared_items.append((products[0], quantity, price))
+
+        # 2. Match normalized email, INCLUDING archived contacts. Never match a
+        # different customer merely because a shared phone number happens to match.
         partner_id = None
         partner_created = False
         if email:
@@ -374,19 +426,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 "res.partner",
                 "search_read",
                 [[["email", "=ilike", email]]],
-                {"fields": ["id", "name", "email", "phone"], "limit": 1},
+                {"fields": ["id", "name", "email", "phone", "active"], "limit": 2, "context": {"active_test": False}},
             )
+            if len(found) > 1:
+                raise ValueError("Multiple existing partners share this email; resolve before syncing")
             if found:
-                partner_id = found[0]["id"]
-        if not partner_id and phone:
-            found = client.execute_kw(
-                uid,
-                "res.partner",
-                "search_read",
-                [[ "|", ["phone", "=", phone], ["mobile", "=", phone] ]],
-                {"fields": ["id", "name", "email", "phone"], "limit": 1},
-            )
-            if found:
+                if not found[0]["active"]:
+                    raise ValueError("Customer email belongs to an archived contact; restore it before syncing")
                 partner_id = found[0]["id"]
 
         if not partner_id:
@@ -405,32 +451,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
         # 3. Map SKU -> product.product
         order_lines = []
         mapped_items = []
-        for idx, item in enumerate(line_items, start=1):
-            if not isinstance(item, dict):
-                raise ValueError(f"Invalid line_item at position {idx}")
-            sku = str(item.get("sku") or "").strip()
-            if not sku:
-                raise ValueError(f"Missing SKU in line_item #{idx} ({item.get('name', 'unknown')})")
-            prods = client.execute_kw(
-                uid,
-                "product.product",
-                "search_read",
-                [[["default_code", "=", sku]]],
-                {"fields": ["id", "name", "default_code", "list_price"], "limit": 1},
-            )
-            if not prods:
-                self._send_json(
-                    422,
-                    {"status": "error", "message": f"SKU '{sku}' not found in Odoo product.product"},
-                )
-                return
-            prod = prods[0]
-            qty = float(item.get("quantity") or 1)
-            raw_price = item.get("price")
-            if raw_price is not None and str(raw_price).strip() != "" and float(raw_price) > 0:
-                price_unit = float(raw_price)
-            else:
-                price_unit = float(prod["list_price"])
+        for prod, qty, price_unit in prepared_items:
+            sku = prod["default_code"]
 
             order_lines.append(
                 [
@@ -463,8 +485,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             "partner_id": partner_id,
             "user_id": uid,
             "origin": f"[WOO-ORDER] WC-{order_ref}",
-            "client_order_ref": f"[WOO-ORDER] #{order_ref}",
-            "note": note_text,
+            "client_order_ref": f"WC-{order_ref}",
+            "note": "<p>" + html.escape(note_text) + "</p>",
             "order_line": order_lines,
         }
         order_id = client.execute_kw(uid, "sale.order", "create", [order_vals])
